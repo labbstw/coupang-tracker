@@ -1,0 +1,59 @@
+import { publicClient } from "./supabase";
+import type { Product, Tab } from "./types";
+
+export const PAGE_SIZE = 48;
+
+const COLUMNS =
+  "product_id, product_name, category_name, product_image, is_rocket, is_free_shipping, current_price, " +
+  "current_source, first_purchase_price, reference_price, lowest_price, discount_rate, is_historical_low, " +
+  "latest_affiliate_url, unit_price, unit_type, last_seen_at";
+
+export type Query = { tab: Tab; category?: string; q?: string; limit: number };
+
+/** Escape characters that are special in LIKE patterns. */
+function likeSafe(s: string): string {
+  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+export async function getProducts({ tab, category, q, limit }: Query): Promise<Product[]> {
+  let query = publicClient().from("products").select(COLUMNS).eq("is_active", true);
+
+  if (tab === "drops") query = query.eq("is_historical_low", true);
+  else if (tab === "goldbox") query = query.eq("current_source", "goldbox");
+  else if (tab === "rocket") query = query.eq("is_rocket", true);
+
+  if (category) query = query.eq("category_name", category);
+  if (q) query = query.ilike("product_name", `%${likeSafe(q)}%`);
+
+  const { data, error } = await query
+    .order("discount_rate", { ascending: false, nullsFirst: false })
+    .order("product_id", { ascending: true })
+    .range(0, limit - 1)
+    .overrideTypes<Product[], { merge: false }>();
+  if (error) throw new Error(`products query failed: ${error.message}`);
+  return data ?? [];
+}
+
+export async function getCategories(): Promise<string[]> {
+  const { data, error } = await publicClient()
+    .from("products")
+    .select("category_name")
+    .eq("is_active", true)
+    .not("category_name", "is", null)
+    .limit(5000)
+    .overrideTypes<{ category_name: string }[], { merge: false }>();
+  if (error) throw new Error(`categories query failed: ${error.message}`);
+  const counts = new Map<string, number>();
+  for (const r of data ?? []) counts.set(r.category_name, (counts.get(r.category_name) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name]) => name);
+}
+
+export async function getLastUpdated(): Promise<string | null> {
+  const { data } = await publicClient()
+    .from("products")
+    .select("last_seen_at")
+    .order("last_seen_at", { ascending: false })
+    .limit(1)
+    .overrideTypes<{ last_seen_at: string }[], { merge: false }>();
+  return data?.[0]?.last_seen_at ?? null;
+}

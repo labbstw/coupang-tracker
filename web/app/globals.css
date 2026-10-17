@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f6f7f9;
+  --fg: #111827;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}

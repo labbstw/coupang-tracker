@@ -1,0 +1,209 @@
+"""PostgreSQL (Supabase) access: observation upserts with the price-history state machine."""
+from dataclasses import dataclass
+from urllib.parse import parse_qs, unquote, urlparse
+
+import psycopg
+from psycopg.rows import dict_row
+
+import config
+from spec_parser import parse_total_units
+
+TAIPEI_DAY_START = "date_trunc('day', now() at time zone 'Asia/Taipei') at time zone 'Asia/Taipei'"
+
+
+@dataclass
+class Obs:
+    product_id: int
+    name: str
+    price: int
+    source: str                       # goldbox | event | hot | pl | search
+    image: str | None = None
+    url: str | None = None
+    category: str | None = None
+    is_rocket: bool = False
+    is_free_shipping: bool = False
+    first_purchase_price: int | None = None
+    item_id: str = ""                 # variant/spec; one productId can have several items
+
+
+def extract_item_id(url: str | None) -> str:
+    """Pull itemId out of a productUrl (plain query param, or inside deep_link_value)."""
+    if not url:
+        return ""
+    query = parse_qs(urlparse(url).query)
+    if "itemId" in query:
+        return query["itemId"][0]
+    inner = unquote(query.get("deep_link_value", [""])[0])
+    if "?" in inner:
+        return parse_qs(inner.split("?", 1)[1]).get("itemId", [""])[0]
+    return ""
+
+
+def to_obs(item: dict, source: str) -> Obs | None:
+    """Normalise one API product dict; returns None if it lacks a usable id/price."""
+    try:
+        product_id = int(item["productId"])
+        price = int(round(float(item["productPrice"])))
+    except (KeyError, TypeError, ValueError):
+        return None
+    if price <= 0 or not item.get("productName"):
+        return None
+    category = item.get("categoryName")
+    if category in (None, "", "Gold box"):      # goldbox's "category" is a placeholder
+        category = None
+    fpp = item.get("firstPurchasePrice")
+    try:
+        fpp = int(round(float(fpp))) if fpp else None
+    except (TypeError, ValueError):
+        fpp = None
+    return Obs(product_id, item["productName"], price, source, item.get("productImage"),
+               item.get("productUrl"), category, bool(item.get("isRocket")),
+               bool(item.get("isFreeShipping")), fpp, extract_item_id(item.get("productUrl")))
+
+
+def connect() -> psycopg.Connection:
+    # prepare_threshold=None: Supabase's transaction pooler (port 6543) rejects prepared statements.
+    return psycopg.connect(config.require("DATABASE_URL"), row_factory=dict_row,
+                           prepare_threshold=None)
+
+
+_UPSERT_PRODUCT = """
+insert into products (product_id, product_name, category_name, product_image, is_rocket,
+                      is_free_shipping, current_price, current_source, first_purchase_price,
+                      reference_price, lowest_price, lowest_price_date, latest_affiliate_url,
+                      url_updated_at, total_units, unit_type)
+values (%(id)s, %(name)s, %(cat)s, %(img)s, %(rocket)s, %(free)s, %(price)s, %(src)s, %(fpp)s,
+        %(price)s, %(price)s, now(), %(url)s::text,
+        case when %(url)s::text is null then null else now() end,
+        %(units)s, %(utype)s)
+on conflict (product_id) do update set
+    product_name         = excluded.product_name,
+    category_name        = coalesce(excluded.category_name, products.category_name),
+    product_image        = coalesce(excluded.product_image, products.product_image),
+    is_rocket            = excluded.is_rocket,
+    is_free_shipping     = excluded.is_free_shipping,
+    first_purchase_price = coalesce(excluded.first_purchase_price, products.first_purchase_price),
+    total_units         = coalesce(excluded.total_units, products.total_units),
+    unit_type            = coalesce(excluded.unit_type, products.unit_type),
+    is_active            = true,
+    last_seen_at         = now()
+returning (xmax = 0) as inserted
+"""
+
+
+def record_observations(conn: psycopg.Connection, observations: list[Obs]) -> tuple[int, int]:
+    """Upsert products, then apply the price-history state machine.
+
+    A price row is only inserted when (product_id, source)'s price differs from its last row;
+    an unchanged price just refreshes last_seen_at. Returns (new_products, new_price_rows).
+    """
+    best: dict[tuple[int, str, str], Obs] = {}
+    for o in observations:
+        key = (o.product_id, o.source, o.item_id)
+        if key not in best or o.price < best[key].price:
+            best[key] = o
+    if not best:
+        return 0, 0
+
+    new_products = 0
+    with conn.cursor() as cur:
+        by_product: dict[int, Obs] = {}
+        for o in best.values():                      # representative = lowest-priced observation
+            if o.product_id not in by_product or o.price < by_product[o.product_id].price:
+                by_product[o.product_id] = o
+        for o in by_product.values():
+            parsed = parse_total_units(o.name)
+            cur.execute(_UPSERT_PRODUCT, {
+                "id": o.product_id, "name": o.name, "cat": o.category, "img": o.image,
+                "rocket": o.is_rocket, "free": o.is_free_shipping, "price": o.price,
+                "src": o.source, "fpp": o.first_purchase_price, "url": o.url,
+                "units": parsed[0] if parsed else None, "utype": parsed[1] if parsed else None,
+            })
+            new_products += bool(cur.fetchone()["inserted"])
+
+        # first_purchase_price from a search observation applies even if it wasn't the lowest one
+        for o in best.values():
+            if o.source == "search" and o.first_purchase_price:
+                cur.execute("update products set first_purchase_price = %s where product_id = %s",
+                            (o.first_purchase_price, o.product_id))
+
+        cur.execute(
+            """select distinct on (product_id, source, item_id) id, product_id, source, item_id, price
+               from price_history where product_id = any(%s)
+               order by product_id, source, item_id, recorded_at desc, id desc""",
+            ([o.product_id for o in best.values()],))
+        last = {(r["product_id"], r["source"], r["item_id"]): r for r in cur.fetchall()}
+
+        touch, insert = [], []
+        for key, o in best.items():
+            prev = last.get(key)
+            if prev and prev["price"] == o.price:
+                touch.append((o.url, prev["id"]))
+            else:
+                insert.append((o.product_id, o.price, o.source, o.item_id, o.url))
+        if touch:
+            cur.executemany("update price_history set last_seen_at = now(), "
+                            "affiliate_url = coalesce(%s, affiliate_url) where id = %s", touch)
+        if insert:
+            cur.executemany(
+                "insert into price_history (product_id, price, source, item_id, affiliate_url) "
+                "values (%s, %s, %s, %s, %s)", insert)
+    return new_products, len(insert)
+
+
+def mark_search_result(conn: psycopg.Connection, product_id: int, hit: bool) -> None:
+    with conn.cursor() as cur:
+        if hit:
+            cur.execute("update products set consecutive_misses = 0, last_search_at = now() "
+                        "where product_id = %s", (product_id,))
+        else:
+            cur.execute(
+                """update products
+                   set consecutive_misses = consecutive_misses + 1,
+                       last_search_at = now(),
+                       is_active = case when consecutive_misses + 1 >= %s then false else is_active end
+                   where product_id = %s""",
+                (config.MAX_CONSECUTIVE_MISSES, product_id))
+
+
+def reverse_lookup_candidates(conn: psycopg.Connection, product_ids: list[int], limit: int) -> list[dict]:
+    """Promo-sourced products that have no recent `search` baseline price."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """select product_id, product_name from products
+               where product_id = any(%s)
+                 and consecutive_misses < %s
+                 and (last_search_at is null
+                      or last_search_at < now() - make_interval(days => %s))
+               order by last_search_at nulls first, product_id
+               limit %s""",
+            (product_ids, config.MAX_CONSECUTIVE_MISSES, config.REFERENCE_MAX_AGE_DAYS, limit))
+        return cur.fetchall()
+
+
+def tracking_candidates(conn: psycopg.Connection, limit: int) -> list[dict]:
+    """Active products not yet searched today, biggest discounts / lows first."""
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""select product_id, product_name from products
+                where is_active and consecutive_misses < %s
+                  and (last_search_at is null or last_search_at < {TAIPEI_DAY_START})
+                order by is_historical_low desc, discount_rate desc nulls last,
+                         last_seen_at desc, product_id
+                limit %s""",
+            (config.MAX_CONSECUTIVE_MISSES, limit))
+        return cur.fetchall()
+
+
+def step3_searches_today(conn: psycopg.Connection) -> int:
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""select coalesce(sum((details->>'step3_searches')::int), 0) as n
+                from sync_logs where run_started_at >= {TAIPEI_DAY_START}""")
+        return int(cur.fetchone()["n"])
+
+
+def recompute_metrics(conn: psycopg.Connection) -> int:
+    with conn.cursor() as cur:
+        cur.execute("select recompute_metrics(%s) as n", (config.HISTORICAL_LOW_MIN_DAYS,))
+        return int(cur.fetchone()["n"])

@@ -1,0 +1,138 @@
+# 酷澎史低狙擊
+
+每天自動抓取酷澎（台灣）特價與熱銷商品，記錄價格歷史，把「顯著低於參考價」或「創本站新低」的商品放在手機優先的網頁上，點擊後經分潤連結導向酷澎。
+
+```
+GitHub Actions (每天 07:40 / 19:40 台灣時間)          Vercel (Next.js)
+  collector/daily_sync.py                              web/
+     │  抓酷澎 Open API → 寫入                          │  讀取商品（唯讀）
+     ▼                                                  ▼
+  ┌──────────────── Supabase (PostgreSQL) ────────────────┐
+  │ products · price_history · sync_logs · recompute_metrics() │
+  └────────────────────────────────────────────────────────┘
+                                   使用者點「前往酷澎」→ /api/go/[productId] → 302 → 酷澎（帶分潤碼）
+```
+
+## 目錄
+
+| 路徑 | 說明 |
+|---|---|
+| `supabase/schema.sql` | 資料表、索引、`recompute_metrics()`、RLS。可重複執行 |
+| `collector/` | Python 採集器（`daily_sync.py` 為每日主流程） |
+| `web/` | Next.js 16（App Router）前端 + `/api/go/[productId]` 轉址 |
+| `.github/workflows/daily_scrape.yml` | 每日排程 |
+| `docs/API發現與限制彙整.md` | 酷澎 API 實測限制（給後續討論用） |
+
+## 重要設計（請先讀）
+
+- **價格只在「同規格」內比較。** 同一個 `productId` 底下有多個規格（`itemId`），熱銷/活動/Goldbox 回傳的規格常和 search 回傳的不同。所以歷史、最低價、參考價都按 `item_id` 分開算；對不上規格就不會產生折扣。
+- **參考價 = 同規格的 search 常態價**（沒有就用該規格的歷史中位數）。Goldbox 商品同規格下 search 價普遍較高，這就是「特價 vs 常態價」的來源。
+- **「史低」只代表本站開始記錄以來最低**，網站文案已這樣標示，請不要改成「史上最低」。
+- **分潤連結不長期存放。** 連結含動態 token；點擊時若資料庫連結超過 6 小時，`/api/go` 會即時向酷澎查詢**同規格**的新連結再轉址，查詢失敗就用舊連結，再失敗用 `fallback_url`（僅允許酷澎網域），最後回首頁，不會讓使用者卡住。
+- **每日 API 用量**：約 24 次促銷端點 + 反查/追蹤的 search（上限 400 + 300/天），每次請求間隔 1.2 秒（遠低於每分鐘 50 次）。第一次執行約 8–10 分鐘。
+
+## 需要的環境變數
+
+| 變數 | 用在哪 | 哪裡拿 | 機密？ |
+|---|---|---|---|
+| `COUPANG_ACCESS_KEY` | collector、web | Coupang Partners → Tools → Partners API | 是 |
+| `COUPANG_SECRET_KEY` | collector、web | 同上 | 是 |
+| `DATABASE_URL` | collector | Supabase → Connect → **Session pooler**（埠 5432） | 是 |
+| `NEXT_PUBLIC_SUPABASE_URL` | web | Supabase → Project Settings → API | 否 |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | web | 同上（`sb_publishable_…`） | 否（設計上可公開） |
+| `SUPABASE_SECRET_KEY` | web（僅伺服器端） | 同上（`sb_secret_…`） | **是，絕不能加 `NEXT_PUBLIC_`** |
+| `HISTORICAL_LOW_MIN_DAYS` | GitHub **Variable** | 自訂，建議 `7` | 否 |
+
+> `DATABASE_URL` 請用 **Session pooler**。Direct connection 是 IPv6，GitHub Actions 連不上。密碼若含 `@ # /` 等符號，要百分比編碼（`@` → `%40`）。
+
+---
+
+## 上線流程
+
+### 1. Supabase
+
+1. 建立專案（Free 方案即可）。
+2. 套用資料表，二選一：
+   - 在 **SQL Editor** 貼上 `supabase/schema.sql` 全文執行；或
+   - 設好 `collector/.env` 的 `DATABASE_URL` 後執行 `python apply_schema.py`。
+3. 到 **Project Settings → API** 記下 Project URL、Publishable key、Secret key。
+
+### 2. 本機驗證（建議）
+
+```bash
+cd collector
+python -m venv .venv
+.venv\Scripts\activate          # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env            # 填入三個變數
+python -m unittest test_spec_parser test_item_id
+python test_connection.py       # 驗證酷澎簽章 + 資料庫寫入（寫入會回復，不留資料）
+python daily_sync.py            # 完整跑一次，約 8–10 分鐘
+```
+
+```bash
+cd web
+npm install
+cp .env.example .env.local      # 填入上表 web 用的變數
+npm run dev                     # http://localhost:3000
+```
+
+### 3. GitHub Actions（每日採集）
+
+1. 把專案推到 GitHub（`.env`、`.env.local`、`.pgdata/` 已被 `.gitignore` 排除，推之前再確認 `git status`）。
+2. **Settings → Secrets and variables → Actions → Secrets** 新增：
+   `COUPANG_ACCESS_KEY`、`COUPANG_SECRET_KEY`、`DATABASE_URL`。
+3. 同頁的 **Variables** 新增 `HISTORICAL_LOW_MIN_DAYS` = `7`（商品至少被觀察 7 天才能標「史低」，避免剛上線的冷啟動誤標）。
+4. **Actions → Daily price scrape → Run workflow** 手動跑一次，確認成功。
+5. 之後每天台灣時間 07:40 與 19:40 自動執行（GitHub 的排程可能延遲數分鐘）。
+
+注意事項：
+- 公開 repo 若 60 天沒有任何 commit，GitHub 會自動停用排程，需手動重新啟用。
+- 私有 repo 每月有免費分鐘上限；每次約 10–15 分鐘、一天兩次，約 600–900 分鐘/月。
+- 每次執行會寫一筆 `sync_logs`（狀態、API 次數、耗時、錯誤），可在 Supabase Table Editor 查看。
+
+### 4. Vercel（網站）
+
+1. **Add New → Project**，匯入同一個 repo。
+2. **Root Directory 設為 `web`**（Framework 會自動偵測為 Next.js）。
+3. **Environment Variables** 新增（Production 與 Preview 都要）：
+   `NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`、`SUPABASE_SECRET_KEY`、`COUPANG_ACCESS_KEY`、`COUPANG_SECRET_KEY`。
+4. Deploy。
+5. （建議）**Settings → Functions → Function Region** 選離資料庫近的區域（Supabase 在孟買 `ap-south-1` 時選 `bom1`），可減少每次載入的資料庫延遲。
+6. 驗證：開首頁看商品；點一個「前往酷澎搶購」確認會跳到酷澎且網址帶 `AF1077628` 之類的你的分潤碼；用 LINE 傳連結給自己，確認會跳出 LINE 內建瀏覽器。
+
+> Vercel **Hobby 方案僅限個人／非商業使用**。網站有分潤收入，屬商業用途，正式營運前請確認是否需要 Pro 或改用其他主機。
+
+### 5. 上線檢查清單
+
+- [ ] `test_connection.py` 全部 OK，手動執行一次 workflow 成功
+- [ ] 首頁底部／頂部有「分潤揭露」聲明（已內建，勿移除）
+- [ ] 頁面標示「最後更新時間」（已內建）
+- [ ] 已向 partnertw@coupang.com 確認條款是否允許價格快取與此用量（**尚未確認**）
+- [ ] 所有曾貼在聊天或截圖中的密碼／金鑰已重設（見下）
+
+---
+
+## 安全注意
+
+- **曾在對話中出現的機密請全部重設**：Supabase 資料庫密碼、Coupang Secret Key。重設後同步更新 `collector/.env`、`web/.env.local`、GitHub Secrets、Vercel 環境變數。
+- 前端只持有 Publishable key，RLS 只允許讀取 `products`（上架中）與 `price_history`；`sync_logs` 不公開。寫入只有排程（直連資料庫）與 `/api/go`（Secret key，伺服器端）能做。
+- `/api/go` 的 `fallback_url` 只接受 `https` 且網域為 `*.coupang.com`、`coupa.ng`、`coupang.onelink.me`，不會被用作開放式轉址。
+
+## 已知限制
+
+- **上線第一週「今日破盤史低」分頁多半是空的**（設了 `HISTORICAL_LOW_MIN_DAYS=7`）。這段時間 **Goldbox 分頁**才有折扣商品可看。
+- 同一商品若某天榜單給的是 A 規格、隔天給 B 規格，歷史會分開累積，資料密度會比預期低。
+- 每日只抓兩次價格，點進去時價格可能已變動，頁面已標示更新時間與「以酷澎頁面為準」。
+- search 只回 10 筆且不能翻頁、關鍵字上限 50 字；商品名稱太通用時可能對不到（連續 7 次未命中會停止追蹤該商品）。
+- 點擊時若連結過期需即時查詢酷澎（約 0.5 秒）；大量同時點擊會受 search 每分鐘 50 次上限影響（超限時會退回舊連結）。
+
+## 調整參數（`collector/.env` 或 GitHub 環境變數）
+
+| 變數 | 預設 | 說明 |
+|---|---|---|
+| `MIN_REQUEST_INTERVAL` | `1.2` | 每次酷澎請求最小間隔（秒） |
+| `SYNC_MAX_EVENTS` | `10` | 每次抓商品的活動數 |
+| `REVERSE_LOOKUP_LIMIT` | `400` | 步驟 2（反查常態價）每次 search 上限 |
+| `TRACK_DAILY_LIMIT` | `300` | 步驟 3（追蹤清單）每個台灣日 search 上限 |
+| `HISTORICAL_LOW_MIN_DAYS` | `0` | 商品被看到至少幾天才可標「史低」 |

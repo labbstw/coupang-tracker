@@ -1,0 +1,43 @@
+name: Daily price scrape
+
+on:
+  schedule:
+    # Taiwan is UTC+8: 07:40 (after Goldbox's 07:30 refresh) and 19:40 local time.
+    - cron: "40 23 * * *"
+    - cron: "40 11 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: daily-scrape
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: collector
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: collector/requirements.txt
+
+      - run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: python -m unittest test_spec_parser
+
+      - name: Daily sync
+        env:
+          COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
+          COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          # Optional repository Variable (Settings > Secrets and variables > Actions > Variables).
+          # Empty/unset falls back to the code default (0). Recommended: 7.
+          HISTORICAL_LOW_MIN_DAYS: ${{ vars.HISTORICAL_LOW_MIN_DAYS }}
+        run: python daily_sync.py

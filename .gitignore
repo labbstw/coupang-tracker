@@ -1,0 +1,9 @@
+.env
+.env.local
+__pycache__/
+.venv/
+probe_out/
+*.db
+node_modules/
+.next/
+.pgdata/

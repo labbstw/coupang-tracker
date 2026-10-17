@@ -1,5 +1,6 @@
 name: Daily price scrape
 
+# Triggers: twice a day on a schedule, or manually from the Actions tab.
 on:
   schedule:
     # Taiwan is UTC+8: 07:40 (after Goldbox's 07:30 refresh) and 19:40 local time.

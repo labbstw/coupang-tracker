@@ -1,8 +1,25 @@
 export const twd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
-/** 台灣折數：現價 375 / 參考價 435 -> "86折"（付原價的 86%）。 */
-export function foldLabel(current: number, reference: number): string {
-  return `${Math.round((current / reference) * 100)}折`;
+/** Percent off, e.g. current 375 / reference 435 -> 14. */
+export function percentOff(current: number, reference: number): number {
+  return Math.round((1 - current / reference) * 100);
+}
+
+const CDN_IMAGE = /^https:\/\/[a-z0-9-]+\.coupangcdn\.com(\/image\/.+)$/i;
+
+/** Coupang's CDN serves resized copies; originals are often 0.5–2.5 MB. */
+export function thumbnailUrl(src: string, size = 400): string {
+  const m = src.match(CDN_IMAGE);
+  return m ? `https://thumbnail.coupangcdn.com/thumbnails/remote/${size}x${size}ex${m[1]}` : src;
+}
+
+/** "$1.5 / 100ml" for volume/weight, "$12 / 個" for counts. */
+export function unitPriceLabel(unitPrice: number, unitType: string): string {
+  if (unitType === "ml" || unitType === "g") {
+    const per100 = unitPrice * 100;
+    return `$${per100 < 10 ? per100.toFixed(1) : Math.round(per100)} / 100${unitType}`;
+  }
+  return `$${unitPrice < 10 ? unitPrice.toFixed(1) : Math.round(unitPrice)} / ${unitType}`;
 }
 
 export function formatTaipei(iso: string | null): string {

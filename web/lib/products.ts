@@ -27,6 +27,16 @@ export async function getProducts({ tab, category, limit }: Query): Promise<Prod
   return data ?? [];
 }
 
+/** Item counts for the header dialogue ("今日發現 N 件…"). */
+export async function getCounts(): Promise<{ drops: number; goldbox: number }> {
+  const db = publicClient();
+  const [drops, goldbox] = await Promise.all([
+    db.from("products").select("product_id", { count: "exact", head: true }).eq("is_active", true).eq("is_historical_low", true),
+    db.from("products").select("product_id", { count: "exact", head: true }).eq("is_active", true).eq("current_source", "goldbox"),
+  ]);
+  return { drops: drops.count ?? 0, goldbox: goldbox.count ?? 0 };
+}
+
 export async function getCategories(): Promise<string[]> {
   const { data, error } = await publicClient()
     .from("products")

@@ -1,13 +1,84 @@
 @import "tailwindcss";
 
-:root {
-  --bg: #f6f7f9;
-  --fg: #111827;
+/* DOTOWN-style minimalist pixel theme */
+@theme inline {
+  --color-ink: #222222;
+  --color-sub: #71717a;
+  --color-paper: #faf8f5;
+  --color-hp: #ff4b4b;
+  --color-hp-bg: #ffe8e8;
+  --color-mint: #2ecc71;
+  --color-mint-bg: #e8f8f0;
+  --color-mint-ink: #1a7f45; /* readable green text on mint-bg */
+  --color-gold: #ffb800;
+  --color-gold-bg: #fff8e1;
+  --color-sky: #3b82f6;
+  --color-sky-bg: #eff6ff;
+  --color-sand: #e7e0d5;
+
+  /* Pixel CJK first, then the readable body font for glyphs DotGothic16 lacks */
+  --font-pixel: var(--font-dot), var(--font-noto), sans-serif;
+  --font-pixel-en: var(--font-press), var(--font-dot), monospace;
+  --font-body: var(--font-noto), "PingFang TC", "Microsoft JhengHei", sans-serif;
 }
 
 body {
-  background: var(--bg);
-  color: var(--fg);
-  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
   -webkit-tap-highlight-color: transparent;
+}
+
+.pixelated {
+  image-rendering: pixelated;
+}
+
+/* 2px charcoal frame + hard 8-bit offset shadow, square corners */
+.px-box {
+  border: 2px solid var(--color-ink);
+  box-shadow: 4px 4px 0 0 var(--color-ink);
+  border-radius: 0;
+}
+
+/* arcade press feedback */
+.px-press {
+  transition: transform 75ms steps(2), box-shadow 75ms steps(2), background-color 75ms;
+}
+@media (hover: hover) {
+  .px-press:hover {
+    transform: translateY(-2px);
+    box-shadow: 6px 6px 0 0 var(--color-ink);
+  }
+}
+.px-press:active,
+.px-pressed {
+  transform: translateY(2px);
+  box-shadow: 2px 2px 0 0 var(--color-ink);
+}
+
+/* soft beige dotted "system status" frame */
+.px-dotted {
+  border: 2px dashed #d6cdbf;
+  background: #f3eee6;
+}
+
+/* RPG dialogue box: double frame */
+.px-dialog {
+  border: 2px solid var(--color-ink);
+  outline: 2px solid #fff;
+  outline-offset: -6px;
+  box-shadow: 4px 4px 0 0 var(--color-ink);
+}
+
+@keyframes px-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.px-blink {
+  animation: px-blink 1s steps(1) infinite;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
 }

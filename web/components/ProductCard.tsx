@@ -1,5 +1,6 @@
-import { ChevronDown, Rocket, ShoppingCart, TrendingDown, Truck } from "lucide-react";
-import { foldLabel, twd } from "@/lib/format";
+import PixelIcon from "./PixelIcon";
+import ProductImage from "./ProductImage";
+import { percentOff, thumbnailUrl, twd, unitPriceLabel } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
 function PriceRange({ p }: { p: Product }) {
@@ -7,110 +8,128 @@ function PriceRange({ p }: { p: Product }) {
   const max = Math.max(p.reference_price, p.current_price);
   const pos = max === min ? 0 : ((p.current_price - min) / (max - min)) * 100;
   return (
-    <details className="group mt-2 text-xs text-gray-500">
-      <summary className="flex cursor-pointer list-none items-center gap-1 select-none">
-        <ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" aria-hidden />
+    <details className="group mt-3 text-[11px] text-sub">
+      <summary className="font-pixel inline-flex cursor-pointer list-none items-center gap-1 select-none">
+        <span className="inline-block transition-transform group-open:rotate-90">▶</span>
         價格區間
       </summary>
       <div className="mt-2">
-        <div className="relative h-1.5 rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-rose-400">
+        <div className="relative h-3 border-2 border-ink bg-white">
+          {/* 8 blocky segments, filled up to the current price */}
+          <div className="absolute inset-0 grid grid-cols-8 gap-px p-px">
+            {Array.from({ length: 8 }, (_, i) => (
+              <span key={i} className={(i + 0.5) * 12.5 <= pos ? "bg-gold" : "bg-sand/50"} />
+            ))}
+          </div>
           <span
-            className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-gray-900 shadow"
+            className="absolute -top-1.5 h-4 w-1.5 -translate-x-1/2 bg-ink"
             style={{ left: `${pos}%` }}
+            aria-hidden
           />
         </div>
-        <div className="mt-1.5 flex justify-between tabular-nums">
-          <span>本站最低 {twd(min)}</span>
-          <span>參考高點 {twd(max)}</span>
+        <div className="font-pixel mt-1.5 flex justify-between tabular-nums">
+          <span>最低 {twd(min)}</span>
+          <span>高點 {twd(max)}</span>
         </div>
       </div>
     </details>
   );
 }
 
-export default function ProductCard({ p }: { p: Product }) {
+export default function ProductCard({ p, eager = false }: { p: Product; eager?: boolean }) {
   const saved = p.reference_price - p.current_price;
   const hasDiscount = saved > 0;
+  const off = hasDiscount ? percentOff(p.current_price, p.reference_price) : 0;
   const showFirstPurchase = p.first_purchase_price !== null && p.first_purchase_price < p.current_price;
   const href =
     `/api/go/${p.product_id}` +
     (p.latest_affiliate_url ? `?fallback_url=${encodeURIComponent(p.latest_affiliate_url)}` : "");
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
-      <div className="relative aspect-square bg-gray-100">
+    <article className="px-box flex flex-col bg-white">
+      <div className="relative aspect-square border-b-2 border-ink bg-white p-4">
         {p.product_image && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={p.product_image}
+          <ProductImage
+            thumb={thumbnailUrl(p.product_image)}
+            original={p.product_image}
             alt={p.product_name}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
+            eager={eager}
           />
         )}
+
         <div className="absolute top-2 left-2 flex flex-col items-start gap-1">
-          {p.is_historical_low && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white shadow">
-              <TrendingDown className="h-3 w-3" aria-hidden />
-              創本站史低
+          {p.is_historical_low ? (
+            <span className="font-pixel inline-flex items-center gap-1 border-2 border-hp bg-hp-bg px-1.5 py-0.5 text-[11px] leading-none text-hp">
+              <PixelIcon name="crown" size={14} />
+              史低暴擊{off > 0 && <span className="font-pixel-en text-[9px]">-{off}%</span>}
             </span>
+          ) : (
+            off > 0 && (
+              <span className="font-pixel-en border-2 border-ink bg-gold px-1.5 py-1 text-[9px] leading-none text-ink">
+                -{off}%
+              </span>
+            )
           )}
         </div>
+
         <div className="absolute right-2 bottom-2 flex gap-1">
           {p.is_rocket && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-              <Rocket className="h-3 w-3" aria-hidden />
+            <span className="font-pixel border-2 border-sky bg-sky-bg px-1 py-px text-[10px] leading-tight text-sky">
               火箭
             </span>
           )}
           {p.is_free_shipping && (
-            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-              <Truck className="h-3 w-3" aria-hidden />
+            <span className="font-pixel border-2 border-mint bg-mint-bg px-1 py-px text-[10px] leading-tight text-mint-ink">
               免運
             </span>
           )}
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-3">
-        <h3 className="line-clamp-2 min-h-[2.5rem] text-sm leading-5 font-medium text-gray-900">{p.product_name}</h3>
+      <div className="flex flex-1 flex-col p-3 sm:p-5">
+        {/* product names stay in the readable body font */}
+        <h3 className="line-clamp-2 min-h-[2.5rem] text-[13px] leading-5 text-ink sm:text-sm">{p.product_name}</h3>
 
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
-          <span className="text-2xl font-extrabold tracking-tight text-rose-600 tabular-nums">{twd(p.current_price)}</span>
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className={`font-pixel text-2xl leading-none tabular-nums ${hasDiscount ? "text-hp" : "text-ink"}`}>
+            <span className="mr-0.5 text-xs">NT$</span>
+            {Math.round(p.current_price).toLocaleString("en-US")}
+          </span>
           {hasDiscount && (
-            <span className="text-xs text-gray-400 line-through tabular-nums">參考價 {twd(p.reference_price)}</span>
+            <span className="font-pixel text-xs text-sub line-through tabular-nums">{twd(p.reference_price)}</span>
           )}
         </div>
 
-        {hasDiscount && (
-          <div className="mt-1 flex flex-wrap gap-1">
-            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-bold text-amber-800 tabular-nums">
-              立省 {twd(saved)}（{foldLabel(p.current_price, p.reference_price)}）
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {hasDiscount && (
+            <span className="font-pixel inline-flex items-center gap-1 border-2 border-mint bg-mint-bg px-1.5 py-0.5 text-[11px] leading-none text-mint-ink tabular-nums">
+              <PixelIcon name="coins" size={12} />
+              現省 {twd(saved)}
             </span>
-          </div>
-        )}
+          )}
+          {p.unit_price !== null && p.unit_type && (
+            <span className="bg-paper px-1.5 py-0.5 text-[10px] text-sub tabular-nums">
+              {unitPriceLabel(p.unit_price, p.unit_type)}
+            </span>
+          )}
+        </div>
 
         {showFirstPurchase && (
-          <p className="mt-1 text-[11px] text-violet-700 tabular-nums">新戶首購價 {twd(p.first_purchase_price!)}</p>
-        )}
-        {p.unit_price !== null && p.unit_type && (
-          <p className="mt-0.5 text-[11px] text-gray-400 tabular-nums">
-            約 {p.unit_price < 10 ? p.unit_price.toFixed(2) : Math.round(p.unit_price)} 元／{p.unit_type}
-          </p>
+          <p className="font-pixel mt-1.5 text-[11px] text-sub tabular-nums">新戶首購價 {twd(p.first_purchase_price!)}</p>
         )}
 
         <PriceRange p={p} />
 
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer sponsored nofollow"
-          className="mt-3 inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-rose-600 px-2 text-[13px] font-bold whitespace-nowrap text-white active:scale-[0.98] active:bg-rose-700 sm:text-sm"
-        >
-          <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden />
-          前往酷澎搶購 ➔
-        </a>
+        <div className="mt-auto pt-4">
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer sponsored nofollow"
+            className="px-box px-press font-pixel flex min-h-11 items-center justify-center gap-1.5 bg-white px-2 text-sm whitespace-nowrap text-ink hover:bg-gold"
+          >
+            ▶ 前往酷澎 <span className="font-pixel-en text-[10px]">GO</span>
+          </a>
+        </div>
       </div>
     </article>
   );

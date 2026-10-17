@@ -1,15 +1,16 @@
 import Link from "next/link";
-import { Flame, Zap } from "lucide-react";
+import PixelIcon from "@/components/PixelIcon";
 import ProductCard from "@/components/ProductCard";
 import { formatTaipei } from "@/lib/format";
-import { getCategories, getLastUpdated, getProducts, PAGE_SIZE } from "@/lib/products";
+import { getCategories, getCounts, getLastUpdated, getProducts, PAGE_SIZE } from "@/lib/products";
 import type { Tab } from "@/lib/types";
 
 type SP = Record<string, string | string[] | undefined>;
 
-const TABS: { id: Tab; label: string; Icon: typeof Flame }[] = [
-  { id: "drops", label: "今日史低", Icon: Flame },
-  { id: "goldbox", label: "Goldbox會員破盤", Icon: Zap },
+const TABS: { id: Tab; label: string }[] = [
+  { id: "drops", label: "📉 史低暴擊" },
+  { id: "goldbox", label: "⚡ 限時 Goldbox" },
+  { id: "all", label: "全部" },
 ];
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -28,48 +29,66 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const limit = Math.min(Math.max(Number(first(sp.limit)) || PAGE_SIZE, PAGE_SIZE), PAGE_SIZE * 10);
   const tabParam = tab === "drops" ? undefined : tab;
 
-  const [rows, categories, updatedAt] = await Promise.all([
+  const [rows, categories, updatedAt, counts] = await Promise.all([
     getProducts({ tab, category, limit: limit + 1 }),
     getCategories(),
     getLastUpdated(),
+    getCounts(),
   ]);
   const hasMore = rows.length > limit;
   const products = rows.slice(0, limit);
 
+  const greeting =
+    counts.drops > 0
+      ? `勇者！今日發現 ${counts.drops} 件創歷史新低的隱藏道具！`
+      : `勇者！史低道具還在累積中，先看看今日 ${counts.goldbox} 件 Goldbox 破盤道具！`;
+
   return (
-    <main className="mx-auto max-w-6xl px-3 pb-16 sm:px-6">
-      <header className="pt-5 pb-3">
-        <h1 className="text-xl font-extrabold tracking-tight sm:text-2xl">
-          <span className="text-rose-600">酷澎</span>史低狙擊
-        </h1>
-        <p className="mt-1 text-xs text-gray-500">
-          最後更新時間：{formatTaipei(updatedAt)}（台灣時間，每日更新兩次）
+    <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+      {/* ── Shop sign ─────────────────────────────────────────── */}
+      <header className="pt-6 pb-4 sm:pt-10">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <PixelIcon name="hero" size={56} label="勇者" className="sm:h-[72px] sm:w-[72px]" />
+          <div>
+            <p className="font-pixel-en text-[10px] tracking-wider text-sub sm:text-xs">COUPANG QUEST</p>
+            <h1 className="font-pixel mt-1 text-2xl leading-none sm:text-3xl">酷澎尋寶屋</h1>
+          </div>        </div>
+
+        <div className="px-dialog mt-5 bg-white px-4 py-3">
+          <p className="font-pixel text-sm leading-6 sm:text-base">
+            <span className="px-blink mr-1">▶</span>
+            {greeting}
+          </p>
+        </div>
+
+        <p className="px-dotted font-pixel-en mt-3 inline-block px-2 py-1.5 text-[9px] leading-none text-sub sm:text-[10px]">
+          STATUS: UPDATED {formatTaipei(updatedAt)}
         </p>
       </header>
 
-      <nav aria-label="商品類型" className="sticky top-0 z-10 -mx-3 bg-[var(--bg)]/95 px-3 py-2 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-          {TABS.map(({ id, label, Icon }) => (
+      {/* ── Inventory filter bar ──────────────────────────────── */}
+      <nav aria-label="道具分類" className="sticky top-0 z-10 -mx-4 bg-paper/95 px-4 pt-2 pb-3 sm:-mx-6 sm:px-6">
+        <div className="no-scrollbar flex gap-3 overflow-x-auto px-0.5 pt-0.5 pb-2">
+          {TABS.map(({ id, label }) => (
             <Link
               key={id}
               href={href({ tab: id === "drops" ? undefined : id, category })}
               aria-current={id === tab ? "page" : undefined}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold ${
-                id === tab ? "bg-gray-900 text-white" : "bg-white text-gray-700 ring-1 ring-black/10"
+              className={`px-box px-press font-pixel shrink-0 px-4 py-2 text-sm ${
+                id === tab ? "px-pressed bg-gold" : "bg-white"
               }`}
             >
-              <Icon className="h-4 w-4" aria-hidden />
               {label}
             </Link>
           ))}
         </div>
 
         {categories.length > 0 && (
-          <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+          <div className="no-scrollbar flex gap-2 overflow-x-auto px-0.5 pt-1 pb-1.5">
             <Link
               href={href({ tab: tabParam })}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs ${
-                !category ? "bg-rose-600 text-white" : "bg-white text-gray-600 ring-1 ring-black/10"
+              className={`font-pixel shrink-0 border-2 border-ink px-2.5 py-1 text-xs ${
+                !category ? "bg-hp text-white" : "bg-white text-ink"
               }`}
             >
               全部分類
@@ -78,8 +97,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               <Link
                 key={c}
                 href={href({ tab: tabParam, category: c })}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs ${
-                  c === category ? "bg-rose-600 text-white" : "bg-white text-gray-600 ring-1 ring-black/10"
+                className={`font-pixel shrink-0 border-2 border-ink px-2.5 py-1 text-xs ${
+                  c === category ? "bg-hp text-white" : "bg-white text-ink"
                 }`}
               >
                 {c}
@@ -89,41 +108,52 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         )}
       </nav>
 
+      {/* ── Item shelf ────────────────────────────────────────── */}
       {products.length === 0 ? (
-        <div className="mt-10 rounded-2xl bg-white p-8 text-center text-sm text-gray-500 ring-1 ring-black/5">
-          {tab === "drops" && !category
-            ? "目前還沒有符合條件的史低商品。本站剛開始記錄價格，需要累積幾天資料後才會出現，可以先看看「Goldbox會員破盤」。"
-            : "這個分類目前沒有符合條件的商品，換個分類試試。"}
+        <div className="px-box mt-8 flex flex-col items-center gap-3 bg-white px-6 py-10 text-center">
+          <PixelIcon name="sparkle" size={40} />
+          <p className="font-pixel text-sm leading-6 text-sub">
+            {tab === "drops" && !category
+              ? "史低道具還在累積中……本站剛開始記錄價格，需要幾天才會出現。先去「⚡ 限時 Goldbox」逛逛吧！"
+              : "這個分類目前沒有道具，換個分類試試。"}
+          </p>
         </div>
       ) : (
         <>
-          <p className="mt-3 text-xs text-gray-500">共顯示 {products.length} 件{hasMore ? "以上" : ""}</p>
-          <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {products.map((p) => (
-              <ProductCard key={p.product_id} p={p} />
+          <p className="font-pixel mt-4 text-xs text-sub">
+            ITEMS × {products.length}
+            {hasMore ? "+" : ""}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4 lg:gap-8">
+            {products.map((p, i) => (
+              <ProductCard key={p.product_id} p={p} eager={i < 4} />
             ))}
           </div>
           {hasMore && (
-            <div className="mt-6 text-center">
+            <div className="mt-10 text-center">
               {/* scroll={false}: stay where the reader is and just append more cards below */}
               <Link
                 href={href({ tab: tabParam, category, limit: String(limit + PAGE_SIZE) })}
                 scroll={false}
-                className="inline-flex min-h-11 items-center rounded-xl bg-white px-6 text-sm font-semibold ring-1 ring-black/10"
+                className="px-box px-press font-pixel inline-flex min-h-11 items-center gap-2 bg-white px-6 text-sm hover:bg-gold"
               >
-                載入更多
+                ▼ 載入更多道具
               </Link>
             </div>
           )}
         </>
       )}
 
-      <footer className="mt-12 space-y-1.5 border-t border-black/5 pt-4 text-center text-[11px] leading-5 text-gray-400">
-        <p>
-          本站透過酷澎合作夥伴計畫提供商品資訊，點擊購買我們可能會獲得分潤佣金，但不影響您的購買價格。
-        </p>
+      <footer className="px-dotted mt-14 space-y-1.5 px-4 py-4 text-center text-[11px] leading-5 text-sub">
+        <p>本站透過酷澎合作夥伴計畫提供商品資訊，點擊購買我們可能會獲得分潤佣金，但不影響您的購買價格。</p>
         <p>「本站史低」指本站開始記錄以來的最低價，不代表酷澎全時段最低價；價格以酷澎頁面即時顯示為準。</p>
         <p>商品名稱、圖片與價格版權屬酷澎所有。本站價格為排程擷取之快照，實際價格與庫存以酷澎頁面為準。</p>
+        <p>
+          像素圖示：
+          <a href="https://dotown.maeda-design-room.net/" target="_blank" rel="noopener noreferrer" className="underline">
+            DOTOWN
+          </a>
+        </p>
       </footer>
     </main>
   );

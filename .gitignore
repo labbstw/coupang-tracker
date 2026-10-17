@@ -7,3 +7,6 @@ probe_out/
 node_modules/
 .next/
 .pgdata/
+
+*.tsbuildinfo
+next-env.d.ts

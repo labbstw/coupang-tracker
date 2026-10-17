@@ -3,12 +3,12 @@ import ProductImage from "./ProductImage";
 import { percentOff, thumbnailUrl, twd, unitPriceLabel } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
-function PriceRange({ p }: { p: Product }) {
+function PriceRange({ p, firstPurchase }: { p: Product; firstPurchase: number | null }) {
   const min = Math.min(p.lowest_price, p.current_price);
   const max = Math.max(p.reference_price, p.current_price);
   const pos = max === min ? 0 : ((p.current_price - min) / (max - min)) * 100;
   return (
-    <details className="group mt-3 text-[11px] text-sub">
+    <details className="group mt-1.5 text-[11px] text-sub">
       <summary className="font-pixel inline-flex cursor-pointer list-none items-center gap-1 select-none">
         <span className="inline-block transition-transform group-open:rotate-90">▶</span>
         價格區間
@@ -31,6 +31,9 @@ function PriceRange({ p }: { p: Product }) {
           <span>最低 {twd(min)}</span>
           <span>高點 {twd(max)}</span>
         </div>
+        {firstPurchase !== null && (
+          <p className="font-pixel mt-1 tabular-nums">新戶首購價 {twd(firstPurchase)}</p>
+        )}
       </div>
     </details>
   );
@@ -86,11 +89,11 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-3 sm:p-5">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
         {/* product names stay in the readable body font */}
         <h3 className="line-clamp-2 min-h-[2.5rem] text-[13px] leading-5 text-ink sm:text-sm">{p.product_name}</h3>
 
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span className={`font-pixel text-2xl leading-none tabular-nums ${hasDiscount ? "text-hp" : "text-ink"}`}>
             <span className="mr-0.5 text-xs">NT$</span>
             {Math.round(p.current_price).toLocaleString("en-US")}
@@ -100,7 +103,7 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
           )}
         </div>
 
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-1.5 flex flex-wrap gap-1">
           {hasDiscount && (
             <span className="font-pixel inline-flex items-center gap-1 border-2 border-mint bg-mint-bg px-1.5 py-0.5 text-[11px] leading-none text-mint-ink tabular-nums">
               <PixelIcon name="coins" size={12} />
@@ -114,13 +117,9 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
           )}
         </div>
 
-        {showFirstPurchase && (
-          <p className="font-pixel mt-1.5 text-[11px] text-sub tabular-nums">新戶首購價 {twd(p.first_purchase_price!)}</p>
-        )}
+        <PriceRange p={p} firstPurchase={showFirstPurchase ? p.first_purchase_price : null} />
 
-        <PriceRange p={p} />
-
-        <div className="mt-auto pt-4">
+        <div className="mt-auto pt-2.5">
           <a
             href={href}
             target="_blank"

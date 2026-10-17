@@ -9,7 +9,7 @@ type SP = Record<string, string | string[] | undefined>;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "drops", label: "📉 史低暴擊" },
-  { id: "goldbox", label: "⚡ 限時 Goldbox" },
+  { id: "goldbox", label: "WOW!限時Goldbox" },
   { id: "all", label: "全部" },
 ];
 
@@ -46,35 +46,38 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
       {/* ── Shop sign ─────────────────────────────────────────── */}
-      <header className="pt-6 pb-4 sm:pt-10">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <PixelIcon name="hero" size={56} label="勇者" className="sm:h-[72px] sm:w-[72px]" />
-          <div>
-            <p className="font-pixel-en text-[10px] tracking-wider text-sub sm:text-xs">COUPANG QUEST</p>
-            <h1 className="font-pixel mt-1 text-2xl leading-none sm:text-3xl">酷澎尋寶屋</h1>
-          </div>        </div>
+      <header className="pt-2 pb-2 sm:pt-3">
+        <div className="flex items-start gap-2.5 sm:gap-3">
+          <PixelIcon name="hero" size={44} label="勇者" className="sm:h-[56px] sm:w-[56px]" />
+          <div className="min-w-0">
+            <p className="font-pixel-en text-[9px] tracking-wider text-sub sm:text-[10px]">COUPANG QUEST</p>
+            <h1 className="font-pixel mt-0.5 text-xl leading-none sm:text-2xl">酷澎尋寶屋</h1>
+          </div>
+          {/* system status bar, pinned to the top-right corner */}
+          <p className="px-dotted font-pixel-en ml-auto shrink-0 px-1.5 py-1 text-right text-[8px] leading-[1.35] text-sub sm:text-[10px]">
+            UPDATED
+            <br />
+            {formatTaipei(updatedAt)}
+          </p>
+        </div>
 
-        <div className="px-dialog mt-5 bg-white px-4 py-3">
-          <p className="font-pixel text-sm leading-6 sm:text-base">
+        <div className="px-dialog mt-2 bg-white px-3 py-2">
+          <p className="font-pixel text-[13px] leading-5 sm:text-sm">
             <span className="px-blink mr-1">▶</span>
             {greeting}
           </p>
         </div>
-
-        <p className="px-dotted font-pixel-en mt-3 inline-block px-2 py-1.5 text-[9px] leading-none text-sub sm:text-[10px]">
-          STATUS: UPDATED {formatTaipei(updatedAt)}
-        </p>
       </header>
 
       {/* ── Inventory filter bar ──────────────────────────────── */}
-      <nav aria-label="道具分類" className="sticky top-0 z-10 -mx-4 bg-paper/95 px-4 pt-2 pb-3 sm:-mx-6 sm:px-6">
-        <div className="no-scrollbar flex gap-3 overflow-x-auto px-0.5 pt-0.5 pb-2">
+      <nav aria-label="道具分類" className="sticky top-0 z-10 -mx-4 bg-paper/95 px-4 pt-1 pb-1 sm:-mx-6 sm:px-6">
+        <div className="no-scrollbar flex gap-2.5 overflow-x-auto px-0.5 pt-0.5 pb-1.5">
           {TABS.map(({ id, label }) => (
             <Link
               key={id}
               href={href({ tab: id === "drops" ? undefined : id, category })}
               aria-current={id === tab ? "page" : undefined}
-              className={`px-box px-press font-pixel shrink-0 px-4 py-2 text-sm ${
+              className={`px-box px-press font-pixel shrink-0 px-3.5 py-1.5 text-sm ${
                 id === tab ? "px-pressed bg-gold" : "bg-white"
               }`}
             >
@@ -84,7 +87,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         </div>
 
         {categories.length > 0 && (
-          <div className="no-scrollbar flex gap-2 overflow-x-auto px-0.5 pt-1 pb-1.5">
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-0.5 pt-0.5 pb-1">
             <Link
               href={href({ tab: tabParam })}
               className={`font-pixel shrink-0 border-2 border-ink px-2.5 py-1 text-xs ${
@@ -114,23 +117,23 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
           <PixelIcon name="sparkle" size={40} />
           <p className="font-pixel text-sm leading-6 text-sub">
             {tab === "drops" && !category
-              ? "史低道具還在累積中……本站剛開始記錄價格，需要幾天才會出現。先去「⚡ 限時 Goldbox」逛逛吧！"
+              ? "史低道具還在累積中……本站剛開始記錄價格，需要幾天才會出現。先去「WOW!限時Goldbox」逛逛吧！"
               : "這個分類目前沒有道具，換個分類試試。"}
           </p>
         </div>
       ) : (
         <>
-          <p className="font-pixel mt-4 text-xs text-sub">
+          <p className="font-pixel mt-1.5 text-xs text-sub">
             ITEMS × {products.length}
             {hasMore ? "+" : ""}
           </p>
-          <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4 lg:gap-8">
+          <div className="mt-1.5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 lg:gap-6">
             {products.map((p, i) => (
               <ProductCard key={p.product_id} p={p} eager={i < 4} />
             ))}
           </div>
           {hasMore && (
-            <div className="mt-10 text-center">
+            <div className="mt-6 text-center">
               {/* scroll={false}: stay where the reader is and just append more cards below */}
               <Link
                 href={href({ tab: tabParam, category, limit: String(limit + PAGE_SIZE) })}
@@ -144,7 +147,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         </>
       )}
 
-      <footer className="px-dotted mt-14 space-y-1.5 px-4 py-4 text-center text-[11px] leading-5 text-sub">
+      <footer className="px-dotted mt-8 space-y-1 px-4 py-3 text-center text-[11px] leading-5 text-sub">
         <p>本站透過酷澎合作夥伴計畫提供商品資訊，點擊購買我們可能會獲得分潤佣金，但不影響您的購買價格。</p>
         <p>「本站史低」指本站開始記錄以來的最低價，不代表酷澎全時段最低價；價格以酷澎頁面即時顯示為準。</p>
         <p>商品名稱、圖片與價格版權屬酷澎所有。本站價格為排程擷取之快照，實際價格與庫存以酷澎頁面為準。</p>

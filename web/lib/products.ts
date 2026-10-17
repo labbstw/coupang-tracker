@@ -8,22 +8,15 @@ const COLUMNS =
   "current_source, first_purchase_price, reference_price, lowest_price, discount_rate, is_historical_low, " +
   "latest_affiliate_url, unit_price, unit_type, last_seen_at";
 
-export type Query = { tab: Tab; category?: string; q?: string; limit: number };
+export type Query = { tab: Tab; category?: string; limit: number };
 
-/** Escape characters that are special in LIKE patterns. */
-function likeSafe(s: string): string {
-  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
-export async function getProducts({ tab, category, q, limit }: Query): Promise<Product[]> {
+export async function getProducts({ tab, category, limit }: Query): Promise<Product[]> {
   let query = publicClient().from("products").select(COLUMNS).eq("is_active", true);
 
   if (tab === "drops") query = query.eq("is_historical_low", true);
   else if (tab === "goldbox") query = query.eq("current_source", "goldbox");
-  else if (tab === "rocket") query = query.eq("is_rocket", true);
 
   if (category) query = query.eq("category_name", category);
-  if (q) query = query.ilike("product_name", `%${likeSafe(q)}%`);
 
   const { data, error } = await query
     .order("discount_rate", { ascending: false, nullsFirst: false })

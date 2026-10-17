@@ -18,4 +18,4 @@ export type Product = {
   last_seen_at: string;
 };
 
-export type Tab = "drops" | "goldbox" | "rocket";
+export type Tab = "drops" | "goldbox";

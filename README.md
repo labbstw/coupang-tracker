@@ -1,9 +1,9 @@
-# 酷澎史低狙擊
+﻿# 酷澎史低狙擊
 
 每天自動抓取酷澎（台灣）特價與熱銷商品，記錄價格歷史，把「顯著低於參考價」或「創本站新低」的商品放在手機優先的網頁上，點擊後經分潤連結導向酷澎。
 
 ```
-GitHub Actions (每天 07:40 / 19:40 台灣時間)          Vercel (Next.js)
+GitHub Actions (每天 07:10 / 19:10 台灣時間)          Vercel (Next.js)
   collector/daily_sync.py                              web/
      │  抓酷澎 Open API → 寫入                          │  讀取商品（唯讀）
      ▼                                                  ▼
@@ -84,7 +84,7 @@ npm run dev                     # http://localhost:3000
    `COUPANG_ACCESS_KEY`、`COUPANG_SECRET_KEY`、`DATABASE_URL`。
 3. 同頁的 **Variables** 新增 `HISTORICAL_LOW_MIN_DAYS` = `7`（商品至少被觀察 7 天才能標「史低」，避免剛上線的冷啟動誤標）。
 4. **Actions → Daily price scrape → Run workflow** 手動跑一次，確認成功。
-5. 之後每天台灣時間 07:40 與 19:40 自動執行（GitHub 的排程可能延遲數分鐘）。
+5. 之後每天台灣時間 07:10 與 19:10 自動執行（GitHub 的排程可能延遲數分鐘）。
 
 注意事項：
 - 公開 repo 若 60 天沒有任何 commit，GitHub 會自動停用排程，需手動重新啟用。
@@ -121,7 +121,7 @@ npm run dev                     # http://localhost:3000
 
 ## 已知限制
 
-- **上線第一週「今日破盤史低」分頁多半是空的**（設了 `HISTORICAL_LOW_MIN_DAYS=7`）。這段時間 **Goldbox 分頁**才有折扣商品可看。
+- **上線第一週「今日史低」分頁多半是空的**（設了 `HISTORICAL_LOW_MIN_DAYS=7`）。這段時間 **Goldbox會員破盤分頁**才有折扣商品可看。
 - 同一商品若某天榜單給的是 A 規格、隔天給 B 規格，歷史會分開累積，資料密度會比預期低。
 - 每日只抓兩次價格，點進去時價格可能已變動，頁面已標示更新時間與「以酷澎頁面為準」。
 - search 只回 10 筆且不能翻頁、關鍵字上限 50 字；商品名稱太通用時可能對不到（連續 7 次未命中會停止追蹤該商品）。
@@ -136,3 +136,4 @@ npm run dev                     # http://localhost:3000
 | `REVERSE_LOOKUP_LIMIT` | `400` | 步驟 2（反查常態價）每次 search 上限 |
 | `TRACK_DAILY_LIMIT` | `300` | 步驟 3（追蹤清單）每個台灣日 search 上限 |
 | `HISTORICAL_LOW_MIN_DAYS` | `0` | 商品被看到至少幾天才可標「史低」 |
+

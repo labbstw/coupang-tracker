@@ -37,14 +37,13 @@ export default function ShareButton({ productId, name, price, referencePrice, is
     const link = `${window.location.origin}/api/go/${productId}`;
     const saved = referencePrice - price;
     const off = saved > 0 ? Math.round((1 - price / referencePrice) * 100) : 0;
-    const lines = [`${isHistoricalLow ? "📉 史低暴擊！" : "🔥 破盤價！"}${name}`];
+    const lines = [`${isHistoricalLow ? "📉 史低暴擊！" : "🔥 發現史低價！"}${name}`];
     lines.push(
       saved > 0
-        ? `NT${twd(price)}（參考價 ${twd(referencePrice)}，現省 ${twd(saved)}、-${off}%）`
+        ? `NT${twd(price)}（現省 ${twd(saved)}(${off}%)）`
         : `NT${twd(price)}`,
     );
-    lines.push(`👉 ${link}`);
-    lines.push("※ 價格以酷澎頁面為準；連結含分潤碼");
+    lines.push(`${link}`);
     return lines.join("\n");
   }
 

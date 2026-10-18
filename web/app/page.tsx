@@ -42,8 +42,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
 
   const greeting =
     counts.drops > 0
-      ? `勇者！今日發現 ${counts.drops} 件創歷史新低的隱藏道具！`
-      : `勇者！史低道具還在累積中，先看看今日 ${counts.goldbox} 件 Goldbox 破盤道具！`;
+      ? `尋寶者！今日發現 ${counts.drops} 件創歷史新低的隱藏寶藏！`
+      : `尋寶者！今日未發現史低寶藏，先看看今日 ${counts.goldbox} 件 Goldbox 破盤道具吧！`;
 
   return (
     <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
@@ -137,8 +137,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
           <PixelIcon name="sparkle" size={40} />
           <p className="font-pixel text-sm leading-6 text-sub">
             {tab === "drops" && !category
-              ? "史低道具還在累積中……本站剛開始記錄價格，需要幾天才會出現。先去「⚡ WOW!限時Goldbox」逛逛吧！"
-              : "這個分類目前沒有道具，換個分類試試。"}
+              ? "今日未出現史低寶藏…… 先去「⚡ WOW!限時Goldbox」逛逛吧！"
+              : "這個分類目前沒有寶藏，換個分類試試。"}
           </p>
         </div>
       ) : (
@@ -160,7 +160,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
                 scroll={false}
                 className="px-box px-press font-pixel inline-flex min-h-11 items-center gap-2 bg-white px-6 text-sm hover:bg-gold"
               >
-                ▼ 載入更多道具
+                ▼ 載入更多寶藏
               </Link>
             </div>
           )}

@@ -63,7 +63,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               COUPANG QUEST
             </p>
             <h1 className="font-pixel mt-1 text-lg leading-none whitespace-nowrap sm:text-2xl">
-              酷澎<span className="text-hp">史低</span>搜查屋
+              酷澎<span className="mx-0.5 bg-hp px-1 py-0.5 text-white">史低</span>搜查屋
             </h1>
           </div>
           {/* system status bar, pinned to the top-right corner */}

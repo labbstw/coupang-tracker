@@ -1,5 +1,6 @@
 import PixelIcon from "./PixelIcon";
 import ProductImage from "./ProductImage";
+import ShareButton from "./ShareButton";
 import { percentOff, thumbnailUrl, twd, unitPriceLabel } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
@@ -119,7 +120,16 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
 
         <PriceRange p={p} firstPurchase={showFirstPurchase ? p.first_purchase_price : null} />
 
-        <div className="mt-auto pt-2.5">
+        <div className="mt-auto pt-2">
+          <div className="mb-1.5 flex justify-end">
+            <ShareButton
+              productId={p.product_id}
+              name={p.product_name}
+              price={p.current_price}
+              referencePrice={p.reference_price}
+              isHistoricalLow={p.is_historical_low}
+            />
+          </div>
           <a
             href={href}
             target="_blank"

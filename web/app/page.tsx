@@ -62,8 +62,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
             <p className="font-pixel-en text-[8px] tracking-wider whitespace-nowrap text-sub sm:text-[10px]">
               COUPANG QUEST
             </p>
-            <h1 className="font-pixel mt-1 text-lg leading-none whitespace-nowrap sm:text-2xl">
-              酷澎<span className="mx-0.5 bg-hp px-1 py-0.5 text-white">史低</span>搜查屋
+            {/* tilted red block + hard shadow; sized down on phones so it fits beside the mascot and status box */}
+            <h1 className="font-pixel mt-1.5 flex items-center gap-1 text-base leading-none tracking-wider whitespace-nowrap text-[#222222] sm:gap-1.5 sm:text-2xl md:text-3xl">
+              <span>酷澎</span>
+              <span className="inline-block -rotate-2 border-2 border-[#222222] bg-[#FF3B30] px-1 py-0.5 text-white shadow-[2px_2px_0px_0px_#222222] sm:px-2 sm:shadow-[3px_3px_0px_0px_#222222]">
+                史低
+              </span>
+              <span>搜查屋</span>
             </h1>
           </div>
           {/* system status bar, pinned to the top-right corner */}

@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 
 /** Pixel art from DOTOWN (https://dotown.maeda-design-room.net/), self-hosted in /public/pixel. */
-export type PixelIconName = "hero" | "crown" | "thunder" | "coins" | "cart" | "sparkle" | "moneybag";
+export type PixelIconName = "crown" | "thunder" | "coins" | "cart" | "sparkle" | "moneybag";
 
 const PALETTE: Record<string, string> = {
   k: "#222222",
@@ -19,7 +19,6 @@ const PALETTE: Record<string, string> = {
 
 // 8x8 maps drawn on a 16x16 grid (2 units per pixel). Used only if the PNG fails to load.
 const FALLBACK: Record<PixelIconName, string[]> = {
-  hero: ["..rrr...", ".rrrrr..", "..sss..e", "..sks..e", ".bbbbbse", "s.bbb...", "..b.b...", "..k.k..."],
   crown: ["y..yy..y", "yy.yy.yy", "yyyyyyyy", "yryyyyry", "yyyyyyyy", "oooooooo", "........", "........"],
   thunder: ["...yyyy.", "..yyyy..", ".yyyy...", "yyyyyyy.", "...yyy..", "..yyy...", ".yy.....", "y......."],
   coins: ["..yyyy..", ".yyyyyy.", "yyyoyyyy", "yyoyyyyy", "yyyyyyyy", "yyyyyyyo", ".yyyyyo.", "..oooo.."],

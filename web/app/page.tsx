@@ -1,4 +1,5 @@
 import Link from "next/link";
+import NavLink from "@/components/NavLink";
 import PixelIcon from "@/components/PixelIcon";
 import ProductCard from "@/components/ProductCard";
 import { formatTaipei } from "@/lib/format";
@@ -9,7 +10,7 @@ type SP = Record<string, string | string[] | undefined>;
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "drops", label: "📉 史低暴擊" },
-  { id: "goldbox", label: "WOW!限時Goldbox" },
+  { id: "goldbox", label: "⚡ WOW!限時Goldbox" },
   { id: "all", label: "全部" },
 ];
 
@@ -37,6 +38,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   ]);
   const hasMore = rows.length > limit;
   const products = rows.slice(0, limit);
+  const updated = formatTaipei(updatedAt); // "2026-10-18 09:08"
 
   const greeting =
     counts.drops > 0
@@ -47,17 +49,30 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
     <main className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
       {/* ── Shop sign ─────────────────────────────────────────── */}
       <header className="pt-2 pb-2 sm:pt-3">
-        <div className="flex items-start gap-2.5 sm:gap-3">
-          <PixelIcon name="hero" size={44} label="勇者" className="sm:h-[56px] sm:w-[56px]" />
+        <div className="flex items-center gap-2 sm:gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/pixel/mascot.png"
+            width={308}
+            height={160}
+            alt="柴犬店長與寶箱"
+            className="h-[42px] w-auto shrink-0 sm:h-[68px]"
+          />
           <div className="min-w-0">
-            <p className="font-pixel-en text-[9px] tracking-wider text-sub sm:text-[10px]">COUPANG QUEST</p>
-            <h1 className="font-pixel mt-0.5 text-xl leading-none sm:text-2xl">酷澎尋寶屋</h1>
+            <p className="font-pixel-en text-[8px] tracking-wider whitespace-nowrap text-sub sm:text-[10px]">
+              COUPANG QUEST
+            </p>
+            <h1 className="font-pixel mt-1 text-lg leading-none whitespace-nowrap sm:text-2xl">
+              酷澎<span className="text-hp">史低</span>搜查屋
+            </h1>
           </div>
           {/* system status bar, pinned to the top-right corner */}
           <p className="px-dotted font-pixel-en ml-auto shrink-0 px-1.5 py-1 text-right text-[8px] leading-[1.35] text-sub sm:text-[10px]">
             UPDATED
             <br />
-            {formatTaipei(updatedAt)}
+            {/* phones: drop the year so the title has room */}
+            <span className="hidden sm:inline">{updated.slice(0, 5)}</span>
+            {updated.slice(5)}
           </p>
         </div>
 
@@ -73,7 +88,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
       <nav aria-label="道具分類" className="sticky top-0 z-10 -mx-4 bg-paper/95 px-4 pt-1 pb-1 sm:-mx-6 sm:px-6">
         <div className="no-scrollbar flex gap-2.5 overflow-x-auto px-0.5 pt-0.5 pb-1.5">
           {TABS.map(({ id, label }) => (
-            <Link
+            <NavLink
               key={id}
               href={href({ tab: id === "drops" ? undefined : id, category })}
               aria-current={id === tab ? "page" : undefined}
@@ -82,22 +97,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
               }`}
             >
               {label}
-            </Link>
+            </NavLink>
           ))}
         </div>
 
         {categories.length > 0 && (
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-0.5 pt-0.5 pb-1">
-            <Link
+            <NavLink
               href={href({ tab: tabParam })}
               className={`font-pixel shrink-0 border-2 border-ink px-2.5 py-1 text-xs ${
                 !category ? "bg-hp text-white" : "bg-white text-ink"
               }`}
             >
               全部分類
-            </Link>
+            </NavLink>
             {categories.slice(0, 40).map((c) => (
-              <Link
+              <NavLink
                 key={c}
                 href={href({ tab: tabParam, category: c })}
                 className={`font-pixel shrink-0 border-2 border-ink px-2.5 py-1 text-xs ${
@@ -105,7 +120,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
                 }`}
               >
                 {c}
-              </Link>
+              </NavLink>
             ))}
           </div>
         )}
@@ -117,7 +132,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
           <PixelIcon name="sparkle" size={40} />
           <p className="font-pixel text-sm leading-6 text-sub">
             {tab === "drops" && !category
-              ? "史低道具還在累積中……本站剛開始記錄價格，需要幾天才會出現。先去「WOW!限時Goldbox」逛逛吧！"
+              ? "史低道具還在累積中……本站剛開始記錄價格，需要幾天才會出現。先去「⚡ WOW!限時Goldbox」逛逛吧！"
               : "這個分類目前沒有道具，換個分類試試。"}
           </p>
         </div>

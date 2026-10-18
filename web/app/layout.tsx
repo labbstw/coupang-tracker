@@ -13,7 +13,7 @@ const noto = Noto_Sans_TC({
 });
 
 export const metadata: Metadata = {
-  title: "COUPANG QUEST｜酷澎尋寶屋",
+  title: "COUPANG QUEST｜酷澎史低搜查屋",
   description: "每天自動追蹤酷澎特價與熱銷商品，低於參考價或創本站新低價時第一時間提醒你。",
 };
 

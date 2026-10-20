@@ -79,7 +79,14 @@ values (%(id)s, %(name)s, %(cat)s, %(img)s, %(rocket)s, %(free)s, %(price)s, %(s
 on conflict (product_id) do update set
     product_name         = excluded.product_name,
     category_name        = coalesce(excluded.category_name, products.category_name),
-    product_image        = coalesce(excluded.product_image, products.product_image),
+    -- search results carry signed ads-partners image links that expire (403 after a while);
+    -- never let one replace a stable coupangcdn.com image
+    product_image        = case
+                             when excluded.product_image is null then products.product_image
+                             when excluded.product_image like '%//ads-partners.%'
+                                  and products.product_image like '%coupangcdn.com/%' then products.product_image
+                             else excluded.product_image
+                           end,
     is_rocket            = excluded.is_rocket,
     is_free_shipping     = excluded.is_free_shipping,
     first_purchase_price = coalesce(excluded.first_purchase_price, products.first_purchase_price),
@@ -188,7 +195,8 @@ def tracking_candidates(conn: psycopg.Connection, limit: int) -> list[dict]:
             f"""select product_id, product_name from products
                 where is_active and consecutive_misses < %s
                   and (last_search_at is null or last_search_at < {TAIPEI_DAY_START})
-                order by is_historical_low desc, discount_rate desc nulls last,
+                order by (product_image like '%%//ads-partners.%%') desc,  -- refresh expiring images first
+                         is_historical_low desc, discount_rate desc nulls last,
                          last_seen_at desc, product_id
                 limit %s""",
             (config.MAX_CONSECUTIVE_MISSES, limit))

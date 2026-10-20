@@ -1,43 +1,22 @@
-import Link from "next/link";
-import NavLink from "@/components/NavLink";
-import PixelIcon from "@/components/PixelIcon";
-import ProductCard from "@/components/ProductCard";
+﻿import Shelf from "@/components/Shelf";
+import { categoriesOf, PAGE_SIZE } from "@/lib/shelf";
 import { formatTaipei } from "@/lib/format";
-import { getCategories, getCounts, getLastUpdated, getProducts, PAGE_SIZE } from "@/lib/products";
-import type { Tab } from "@/lib/types";
+import { getCounts, getLastUpdated, getShelf } from "@/lib/products";
+import { isTab, type Tab } from "@/lib/types";
 
 type SP = Record<string, string | string[] | undefined>;
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "drops", label: "📉 史低暴擊" },
-  { id: "goldbox", label: "⚡ WOW!限時Goldbox" },
-  { id: "all", label: "全部" },
-];
-
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-
-function href(params: Record<string, string | undefined>) {
-  const qs = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
-  const s = qs.toString();
-  return s ? `/?${s}` : "/";
-}
 
 export default async function Home({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const tab: Tab = TABS.some((t) => t.id === first(sp.tab)) ? (first(sp.tab) as Tab) : "drops";
+  const tab: Tab = isTab(first(sp.tab)) ? (first(sp.tab) as Tab) : "drops";
   const category = first(sp.category)?.slice(0, 40) || undefined;
-  const limit = Math.min(Math.max(Number(first(sp.limit)) || PAGE_SIZE, PAGE_SIZE), PAGE_SIZE * 10);
-  const tabParam = tab === "drops" ? undefined : tab;
 
-  const [rows, categories, updatedAt, counts] = await Promise.all([
-    getProducts({ tab, category, limit: limit + 1 }),
-    getCategories(),
-    getLastUpdated(),
-    getCounts(),
-  ]);
-  const hasMore = rows.length > limit;
-  const products = rows.slice(0, limit);
+  const [items, updatedAt, counts] = await Promise.all([getShelf(tab), getLastUpdated(), getCounts()]);
+  // Ship only the first screenful with the page; the browser fetches the full tab right after.
+  const filtered = category ? items.filter((p) => p.category_name === category) : items;
+  const initial = { tab, category, items: filtered.slice(0, PAGE_SIZE), total: filtered.length, categories: categoriesOf(items) };
   const updated = formatTaipei(updatedAt); // "2026-10-18 09:08"
 
   const greeting =
@@ -89,83 +68,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
         </div>
       </header>
 
-      {/* ── Inventory filter bar ──────────────────────────────── */}
-      <nav aria-label="道具分類" className="sticky top-0 z-10 -mx-4 bg-paper/95 px-4 pt-1 pb-1 sm:-mx-6 sm:px-6">
-        <div className="no-scrollbar flex gap-2.5 overflow-x-auto px-0.5 pt-0.5 pb-1.5">
-          {TABS.map(({ id, label }) => (
-            <NavLink
-              key={id}
-              href={href({ tab: id === "drops" ? undefined : id, category })}
-              aria-current={id === tab ? "page" : undefined}
-              className={`px-box px-press font-pixel shrink-0 px-3.5 py-1.5 text-sm ${
-                id === tab ? "px-pressed bg-gold" : "bg-white"
-              }`}
-            >
-              {label}
-            </NavLink>
-          ))}
-        </div>
-
-        {categories.length > 0 && (
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-0.5 pt-0.5 pb-1">
-            <NavLink
-              href={href({ tab: tabParam })}
-              className={`font-pixel shrink-0 border-2 border-ink px-2.5 py-1 text-xs ${
-                !category ? "bg-hp text-white" : "bg-white text-ink"
-              }`}
-            >
-              全部分類
-            </NavLink>
-            {categories.slice(0, 40).map((c) => (
-              <NavLink
-                key={c}
-                href={href({ tab: tabParam, category: c })}
-                className={`font-pixel shrink-0 border-2 border-ink px-2.5 py-1 text-xs ${
-                  c === category ? "bg-hp text-white" : "bg-white text-ink"
-                }`}
-              >
-                {c}
-              </NavLink>
-            ))}
-          </div>
-        )}
-      </nav>
-
-      {/* ── Item shelf ────────────────────────────────────────── */}
-      {products.length === 0 ? (
-        <div className="px-box mt-8 flex flex-col items-center gap-3 bg-white px-6 py-10 text-center">
-          <PixelIcon name="sparkle" size={40} />
-          <p className="font-pixel text-sm leading-6 text-sub">
-            {tab === "drops" && !category
-              ? "今日未出現史低寶藏…… 先去「⚡ WOW!限時Goldbox」逛逛吧！"
-              : "這個分類目前沒有寶藏，換個分類試試。"}
-          </p>
-        </div>
-      ) : (
-        <>
-          <p className="font-pixel mt-1.5 text-xs text-sub">
-            ITEMS × {products.length}
-            {hasMore ? "+" : ""}
-          </p>
-          <div className="mt-1.5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4 lg:gap-6">
-            {products.map((p, i) => (
-              <ProductCard key={p.product_id} p={p} eager={i < 4} />
-            ))}
-          </div>
-          {hasMore && (
-            <div className="mt-6 text-center">
-              {/* scroll={false}: stay where the reader is and just append more cards below */}
-              <Link
-                href={href({ tab: tabParam, category, limit: String(limit + PAGE_SIZE) })}
-                scroll={false}
-                className="px-box px-press font-pixel inline-flex min-h-11 items-center gap-2 bg-white px-6 text-sm hover:bg-gold"
-              >
-                ▼ 載入更多寶藏
-              </Link>
-            </div>
-          )}
-        </>
-      )}
+      <Shelf initial={initial} />
 
       <footer className="px-dotted mt-8 space-y-1 px-4 py-3 text-center text-[11px] leading-5 text-sub">
         <p>本站透過酷澎合作夥伴計畫提供商品資訊，點擊購買我們可能會獲得分潤佣金，但不影響您的購買價格。</p>

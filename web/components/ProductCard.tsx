@@ -45,9 +45,8 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
   const hasDiscount = saved > 0;
   const off = hasDiscount ? percentOff(p.current_price, p.reference_price) : 0;
   const showFirstPurchase = p.first_purchase_price !== null && p.first_purchase_price < p.current_price;
-  const href =
-    `/api/go/${p.product_id}` +
-    (p.latest_affiliate_url ? `?fallback_url=${encodeURIComponent(p.latest_affiliate_url)}` : "");
+  // /api/go looks up the stored affiliate link itself (and refreshes it when stale)
+  const href = `/api/go/${p.product_id}`;
 
   return (
     <article className="px-box flex flex-col bg-white">

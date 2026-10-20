@@ -1,3 +1,4 @@
+/** What the shelf needs per item (kept small: the whole tab is sent to the browser). */
 export type Product = {
   product_id: number;
   product_name: string;
@@ -12,10 +13,16 @@ export type Product = {
   lowest_price: number;
   discount_rate: number | null;
   is_historical_low: boolean;
-  latest_affiliate_url: string | null;
   unit_price: number | null;
   unit_type: string | null;
-  last_seen_at: string;
 };
 
 export type Tab = "drops" | "goldbox" | "all";
+
+export const TABS: { id: Tab; label: string }[] = [
+  { id: "drops", label: "📉 史低暴擊" },
+  { id: "goldbox", label: "⚡ WOW!限時Goldbox" },
+  { id: "all", label: "全部" },
+];
+
+export const isTab = (v: unknown): v is Tab => TABS.some((t) => t.id === v);

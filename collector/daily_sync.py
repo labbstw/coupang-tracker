@@ -74,6 +74,16 @@ def run() -> int:
     started = time.monotonic()
     client = CoupangClient()
     conn = db.connect()
+
+    # GitHub's own cron is only a backup for the on-time Supabase trigger (supabase/cron.sql).
+    # It often fires hours late, so skip it if a run already succeeded in this half-day slot.
+    if config.SYNC_TRIGGER == "schedule":
+        since = db.hours_since_last_success(conn)
+        if since is not None and since < config.BACKUP_SKIP_HOURS:
+            log.info("backup schedule: last successful run %.1fh ago, skipping", since)
+            conn.close()
+            return 0
+
     with conn.cursor() as cur:
         cur.execute("insert into sync_logs default values returning id")
         log_id = cur.fetchone()["id"]

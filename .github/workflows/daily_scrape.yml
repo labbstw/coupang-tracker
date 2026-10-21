@@ -2,8 +2,9 @@ name: Daily price scrape
 
 on:
   schedule:
-    # Taiwan is UTC+8: 07:00 and 19:00 local time.
-    # GitHub runs scheduled workflows late under load (observed 2-6 h), worst at the top of the hour.
+    # BACKUP ONLY. The on-time trigger is Supabase pg_cron (supabase/cron.sql), which calls
+    # workflow_dispatch at 07:00 / 19:00 Taiwan time. GitHub's cron often starts 2-6 h late;
+    # when it does, daily_sync.py sees the recent run and skips.
     - cron: "0 23 * * *"
     - cron: "0 11 * * *"
   workflow_dispatch:
@@ -31,7 +32,7 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Unit tests
-        run: python -m unittest test_spec_parser
+        run: python -m unittest test_spec_parser test_item_id test_upsert_sql
 
       - name: Daily sync
         env:
@@ -41,4 +42,6 @@ jobs:
           # Optional repository Variable (Settings > Secrets and variables > Actions > Variables).
           # Empty/unset falls back to the code default (0). Recommended: 7.
           HISTORICAL_LOW_MIN_DAYS: ${{ vars.HISTORICAL_LOW_MIN_DAYS }}
+          # schedule = backup run (skips itself if the on-time run already happened)
+          SYNC_TRIGGER: ${{ github.event_name }}
         run: python daily_sync.py

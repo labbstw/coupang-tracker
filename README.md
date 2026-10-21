@@ -3,7 +3,7 @@
 每天自動抓取酷澎（台灣）特價與熱銷商品，記錄價格歷史，把「顯著低於參考價」或「創本站新低」的商品放在手機優先的網頁上，點擊後經分潤連結導向酷澎。
 
 ```
-GitHub Actions (每天 07:10 / 19:10 台灣時間)          Vercel (Next.js)
+GitHub Actions (每天 07:00 / 19:00 台灣時間)          Vercel (Next.js)
   collector/daily_sync.py                              web/
      │  抓酷澎 Open API → 寫入                          │  讀取商品（唯讀）
      ▼                                                  ▼
@@ -84,7 +84,26 @@ npm run dev                     # http://localhost:3000
    `COUPANG_ACCESS_KEY`、`COUPANG_SECRET_KEY`、`DATABASE_URL`。
 3. 同頁的 **Variables** 新增 `HISTORICAL_LOW_MIN_DAYS` = `7`（商品至少被觀察 7 天才能標「史低」，避免剛上線的冷啟動誤標）。
 4. **Actions → Daily price scrape → Run workflow** 手動跑一次，確認成功。
-5. 之後每天台灣時間 07:10 與 19:10 自動執行（GitHub 的排程可能延遲數分鐘）。
+5. 設定準時觸發（見下一節）。GitHub 自己的排程常延遲 2–6 小時，只當備援。
+
+### 3-1. 準時觸發（Supabase pg_cron）
+
+Supabase 的 `pg_cron` 每天 07:00 / 19:00（台灣時間）呼叫 GitHub API 啟動 workflow。GitHub 自己的排程保留為備援：若前 8 小時內已有成功的執行，備援會自動跳過。
+
+1. 建立 GitHub fine-grained token：GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token
+   - Repository access：**Only select repositories** → `coupang-tracker`
+   - Permissions → Repository permissions → **Actions：Read and write**（其餘不用開）
+   - Expiration 最長一年，**到期前要換新**，否則準時觸發會停（備援排程仍會跑）
+2. Supabase → SQL Editor 執行（把 token 貼進去；token 只存在 Supabase Vault，不進 repo）：
+   ```sql
+   select vault.create_secret('github_pat_...', 'github_dispatch_token', 'Triggers the daily sync workflow');
+   ```
+   之後換 token：
+   ```sql
+   select vault.update_secret(id, 'github_pat_新的...') from vault.secrets where name = 'github_dispatch_token';
+   ```
+3. 套用排程：`python apply_schema.py cron.sql`（或在 SQL Editor 貼上 `supabase/cron.sql`）。
+4. 確認：`select * from cron.job;` 看到兩個 job；觸發後 `select status_code from net._http_response order by id desc limit 1;` 應為 `204`。
 
 注意事項：
 - 公開 repo 若 60 天沒有任何 commit，GitHub 會自動停用排程，需手動重新啟用。

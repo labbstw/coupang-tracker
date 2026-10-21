@@ -83,8 +83,9 @@ on conflict (product_id) do update set
     -- never let one replace a stable coupangcdn.com image
     product_image        = case
                              when excluded.product_image is null then products.product_image
-                             when excluded.product_image like '%//ads-partners.%'
-                                  and products.product_image like '%coupangcdn.com/%' then products.product_image
+                             -- doubled percent signs = literal LIKE wildcards (this query takes psycopg parameters)
+                             when excluded.product_image like '%%//ads-partners.%%'
+                                  and products.product_image like '%%coupangcdn.com/%%' then products.product_image
                              else excluded.product_image
                            end,
     is_rocket            = excluded.is_rocket,
@@ -201,6 +202,14 @@ def tracking_candidates(conn: psycopg.Connection, limit: int) -> list[dict]:
                 limit %s""",
             (config.MAX_CONSECUTIVE_MISSES, limit))
         return cur.fetchall()
+
+
+def hours_since_last_success(conn: psycopg.Connection) -> float | None:
+    with conn.cursor() as cur:
+        cur.execute("""select extract(epoch from now() - max(run_started_at)) / 3600 as h
+                       from sync_logs where status = 'success'""")
+        h = cur.fetchone()["h"]
+        return float(h) if h is not None else None
 
 
 def step3_searches_today(conn: psycopg.Connection) -> int:

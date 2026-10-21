@@ -38,3 +38,7 @@ REFERENCE_MAX_AGE_DAYS = _int("REFERENCE_MAX_AGE_DAYS", 3)    # re-search promo 
 TRACK_DAILY_LIMIT = _int("TRACK_DAILY_LIMIT", 300)            # step 3 searches per Taipei day
 MAX_CONSECUTIVE_MISSES = _int("MAX_CONSECUTIVE_MISSES", 7)
 HISTORICAL_LOW_MIN_DAYS = _int("HISTORICAL_LOW_MIN_DAYS", 0)  # raise to ~7 once live
+
+# "schedule" when started by GitHub's cron (the backup), "workflow_dispatch" for on-time/manual runs
+SYNC_TRIGGER = os.environ.get("SYNC_TRIGGER", "").strip()
+BACKUP_SKIP_HOURS = _float("BACKUP_SKIP_HOURS", 8)  # runs are 12h apart

@@ -1,6 +1,6 @@
 -- =============================================================================
 -- On-time trigger for the daily sync (GitHub's own cron often starts hours late).
--- Supabase pg_cron calls GitHub's workflow_dispatch API at 07:00 and 19:00 Taiwan time.
+-- Supabase pg_cron calls GitHub's workflow_dispatch API at 07:10 and 19:10 Taiwan time.
 --
 -- One-time setup (only the repo owner can do this step):
 --   1. Create a GitHub fine-grained token: repo labbstw/coupang-tracker only, permission
@@ -55,6 +55,8 @@ $$;
 
 revoke all on function private.trigger_daily_sync() from public, anon, authenticated;
 
--- pg_cron runs in UTC: 23:00 UTC = 07:00 Taiwan, 11:00 UTC = 19:00 Taiwan.
-select cron.schedule('daily-sync-0700-tw', '0 23 * * *', 'select private.trigger_daily_sync()');
-select cron.schedule('daily-sync-1900-tw', '0 11 * * *', 'select private.trigger_daily_sync()');
+-- pg_cron runs in UTC: 23:10 UTC = 07:10 Taiwan, 11:10 UTC = 19:10 Taiwan.
+select cron.unschedule('daily-sync-0700-tw') from cron.job where jobname = 'daily-sync-0700-tw';
+select cron.unschedule('daily-sync-1900-tw') from cron.job where jobname = 'daily-sync-1900-tw';
+select cron.schedule('daily-sync-0710-tw', '10 23 * * *', 'select private.trigger_daily_sync()');
+select cron.schedule('daily-sync-1910-tw', '10 11 * * *', 'select private.trigger_daily_sync()');

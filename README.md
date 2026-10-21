@@ -3,7 +3,7 @@
 每天自動抓取酷澎（台灣）特價與熱銷商品，記錄價格歷史，把「顯著低於參考價」或「創本站新低」的商品放在手機優先的網頁上，點擊後經分潤連結導向酷澎。
 
 ```
-GitHub Actions (每天 07:00 / 19:00 台灣時間)          Vercel (Next.js)
+GitHub Actions (每天 07:10 / 19:10 台灣時間)          Vercel (Next.js)
   collector/daily_sync.py                              web/
      │  抓酷澎 Open API → 寫入                          │  讀取商品（唯讀）
      ▼                                                  ▼
@@ -88,7 +88,7 @@ npm run dev                     # http://localhost:3000
 
 ### 3-1. 準時觸發（Supabase pg_cron）
 
-Supabase 的 `pg_cron` 每天 07:00 / 19:00（台灣時間）呼叫 GitHub API 啟動 workflow。GitHub 自己的排程保留為備援：若前 8 小時內已有成功的執行，備援會自動跳過。
+Supabase 的 `pg_cron` 每天 07:10 / 19:10（台灣時間）呼叫 GitHub API 啟動 workflow。GitHub 自己的排程保留為備援：若前 8 小時內已有成功的執行，備援會自動跳過。
 
 1. 建立 GitHub fine-grained token：GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token
    - Repository access：**Only select repositories** → `coupang-tracker`

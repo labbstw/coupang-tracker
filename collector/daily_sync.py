@@ -41,6 +41,10 @@ def step1_promo_sweep(client: CoupangClient) -> list[db.Obs]:
         categories = []
     for cat in categories:
         safe(f"hot/{cat.get('categoryName')}", lambda c=cat: client.hot_category_products(c["categoryId"]), "hot")
+    listed = {c.get("categoryId") for c in categories}
+    for cid in config.EXTRA_HOT_CATEGORY_IDS:
+        if cid not in listed:
+            safe(f"hot/{cid}", lambda i=cid: client.hot_category_products(i), "hot")
     try:
         events = client.events()[:config.SYNC_MAX_EVENTS]
     except CoupangApiError as exc:
@@ -126,6 +130,9 @@ def run() -> int:
         rows = db.recompute_metrics(conn)
         conn.commit()
         details["step4_rows"] = rows
+        details["purged_products"] = db.purge_dead_products(conn)
+        details["compacted_rows"] = db.compact_price_history(conn)
+        conn.commit()
         status, error = "success", None
     except Exception as exc:  # noqa: BLE001 - log everything, then fail the job
         conn.rollback()

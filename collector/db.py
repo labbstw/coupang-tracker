@@ -224,3 +224,40 @@ def recompute_metrics(conn: psycopg.Connection) -> int:
     with conn.cursor() as cur:
         cur.execute("select recompute_metrics(%s) as n", (config.HISTORICAL_LOW_MIN_DAYS,))
         return int(cur.fetchone()["n"])
+
+
+# Keep only what the metrics need: per (product, item) the lowest and highest price ever seen, plus
+# the newest row per (product, source, item) -- that one is the state machine's "last price" and
+# the search row is the reference price. Everything in between is dropped.
+_COMPACT_HISTORY = """
+delete from price_history h
+using (
+    select id,
+           row_number() over (partition by product_id, source, item_id
+                              order by recorded_at desc, id desc) as rn_latest,
+           row_number() over (partition by product_id, item_id
+                              order by price asc, recorded_at desc, id desc) as rn_low,
+           row_number() over (partition by product_id, item_id
+                              order by price desc, recorded_at desc, id desc) as rn_high
+    from price_history
+) r
+where h.id = r.id and r.rn_latest > 1 and r.rn_low > 1 and r.rn_high > 1
+"""
+
+
+def compact_price_history(conn: psycopg.Connection) -> int:
+    with conn.cursor() as cur:
+        cur.execute(_COMPACT_HISTORY)
+        return cur.rowcount
+
+
+def purge_dead_products(conn: psycopg.Connection) -> int:
+    """Delete products that stopped returning a price: search missed MAX_CONSECUTIVE_MISSES times in
+    a row and no promo list has shown them for PURGE_UNSEEN_DAYS. Price history cascades."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """delete from products
+               where consecutive_misses >= %s
+                 and last_seen_at < now() - make_interval(days => %s)""",
+            (config.MAX_CONSECUTIVE_MISSES, config.PURGE_UNSEEN_DAYS))
+        return cur.rowcount

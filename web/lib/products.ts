@@ -24,6 +24,7 @@ async function queryShelf(tab: Tab): Promise<Product[]> {
     let query = publicClient().from("products").select(COLUMNS).eq("is_active", true);
     if (tab === "drops") query = query.eq("is_historical_low", true);
     else if (tab === "goldbox") query = query.eq("current_source", "goldbox");
+    else query = query.or("is_historical_low.eq.true,current_source.eq.goldbox"); // "all": never list ordinary prices
 
     const { data, error } = await query
       .order("discount_rate", { ascending: false, nullsFirst: false })
@@ -36,7 +37,7 @@ async function queryShelf(tab: Tab): Promise<Product[]> {
   }
 }
 
-export const getShelf = cached(queryShelf, "shelf-v2");
+export const getShelf = cached(queryShelf, "shelf-v3");
 
 /** Item counts for the header dialogue ("今日發現 N 件…"). */
 export const getCounts = cached(async (): Promise<{ drops: number; goldbox: number }> => {

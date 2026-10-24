@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { extractItemId, isAllowedRedirect, searchProducts } from "@/lib/coupang";
+import { extractItemId, isAllowedRedirect, isUsableAffiliate, searchProducts } from "@/lib/coupang";
 import { adminClient, publicClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ productId: 
   }
   if (!product) return go(fallback ?? home);
 
-  const cached = isAllowedRedirect(product.latest_affiliate_url) ? product.latest_affiliate_url : null;
+  const cached = isUsableAffiliate(product.latest_affiliate_url) ? product.latest_affiliate_url : null;
   const age = product.url_updated_at ? Date.now() - new Date(product.url_updated_at).getTime() : Infinity;
   if (cached && age < FRESH_MS) return go(cached);
 
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ productId: 
     const fresh = results.find(
       (r) =>
         String(r.productId) === productId &&
-        isAllowedRedirect(r.productUrl) &&
+        isUsableAffiliate(r.productUrl) &&
         (!product.item_id || extractItemId(r.productUrl) === product.item_id),
     );
     if (fresh) {
@@ -70,5 +70,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ productId: 
   }
 
   // Never leave the shopper stuck: stale link > client-provided fallback > home page.
-  return go(cached ?? fallback ?? home);
+  // (a plain product page without the affiliate tag still beats the home page)
+  const plain = new URL(`https://www.tw.coupang.com/vp/products/${productId}`);
+  if (product.item_id) plain.searchParams.set("itemId", product.item_id);
+  return go(cached ?? (isUsableAffiliate(fallback) ? fallback : null) ?? plain);
 }

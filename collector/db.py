@@ -56,8 +56,11 @@ def to_obs(item: dict, source: str) -> Obs | None:
         fpp = int(round(float(fpp))) if fpp else None
     except (TypeError, ValueError):
         fpp = None
+    # hotcategories links (link.tw.coupang.com/re2/AFFSDP...) always bounce to the Coupang home page;
+    # every other endpoint returns a working coupang.onelink.me link
+    url = None if source == "hot" else item.get("productUrl")
     return Obs(product_id, item["productName"], price, source, item.get("productImage"),
-               item.get("productUrl"), category, bool(item.get("isRocket")),
+               url, category, bool(item.get("isRocket")),
                bool(item.get("isFreeShipping")), fpp, extract_item_id(item.get("productUrl")))
 
 

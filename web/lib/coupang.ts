@@ -61,3 +61,8 @@ export function isAllowedRedirect(raw: string | null | undefined): raw is string
     return false;
   }
 }
+
+/** hotcategories links (/re2/AFFSDP) always bounce to the Coupang home page; never redirect to one. */
+export function isUsableAffiliate(raw: string | null | undefined): raw is string {
+  return isAllowedRedirect(raw) && !new URL(raw).pathname.includes("/re2/AFFSDP");
+}

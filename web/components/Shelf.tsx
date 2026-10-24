@@ -17,7 +17,7 @@ function href(tab: Tab, category?: string) {
 /** Let ctrl/cmd/middle-click open a new tab as usual; handle plain clicks in place. */
 const isPlainClick = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
-type Initial = { tab: Tab; category?: string; items: Product[]; total: number; categories: string[] };
+type Initial = { tab: Tab; category?: string; items: Product[]; total: number; categories: string[]; version: string };
 
 /**
  * Tabs, categories and paging all happen in the browser. The page ships the first screenful; the full
@@ -34,14 +34,15 @@ export default function Shelf({ initial }: { initial: Initial }) {
     if (requested.current.has(t)) return;
     requested.current.add(t);
     try {
-      const res = await fetch(`/api/shelf?tab=${t}`);
+      // version = last sync time: the URL changes exactly when new prices arrive, so no stale edge copy is reused
+      const res = await fetch(`/api/shelf?tab=${t}&v=${encodeURIComponent(initial.version)}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const items: Product[] = await res.json();
       setShelves((s) => ({ ...s, [t]: items }));
     } catch {
       requested.current.delete(t); // allow a retry on the next switch
     }
-  }, []);
+  }, [initial.version]);
 
   // Full current tab right away, the other tabs once the page is idle.
   useEffect(() => {
@@ -51,6 +52,19 @@ export default function Shelf({ initial }: { initial: Initial }) {
     if (ric) ric(warm);
     else setTimeout(warm, 800);
   }, [initial.tab, load]);
+
+  // A page restored from the back/forward cache or an old background tab must not show old prices.
+  useEffect(() => {
+    const opened = Date.now();
+    const onShow = (e: PageTransitionEvent) => e.persisted && window.location.reload();
+    const onVisible = () => document.visibilityState === "visible" && Date.now() - opened > 10 * 60_000 && window.location.reload();
+    window.addEventListener("pageshow", onShow);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("pageshow", onShow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   // Browser back/forward
   useEffect(() => {

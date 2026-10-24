@@ -16,7 +16,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<SP>
   const [items, updatedAt, counts] = await Promise.all([getShelf(tab), getLastUpdated(), getCounts()]);
   // Ship only the first screenful with the page; the browser fetches the full tab right after.
   const filtered = category ? items.filter((p) => p.category_name === category) : items;
-  const initial = { tab, category, items: filtered.slice(0, PAGE_SIZE), total: filtered.length, categories: categoriesOf(items) };
+  const initial = { tab, category, items: filtered.slice(0, PAGE_SIZE), total: filtered.length, categories: categoriesOf(items), version: updatedAt ?? "" };
   const updated = formatTaipei(updatedAt); // "2026-10-18 09:08"
 
   const greeting =

@@ -127,6 +127,7 @@ begin
     stats as (                -- 只統計「同一規格」的歷史，避免把不同規格的價格混在一起
         select c.product_id,
                min(h.price) as min_price,
+               max(h.price) as max_price,
                percentile_cont(0.5) within group (order by h.price) as med_price
         from calc0 c
         join price_history h on h.product_id = c.product_id and h.item_id = c.cur_item
@@ -148,7 +149,7 @@ begin
     ),
     calc as (
         select c.product_id, c.cur_price, c.cur_source, c.cur_item,
-               st.min_price,
+               st.min_price, st.max_price,
                la.recorded_at as low_date,
                greatest(coalesce(sr.price, round(st.med_price)::integer), c.cur_price) as ref_price
         from calc0 c
@@ -170,8 +171,9 @@ begin
         lowest_price      = c.low_price,
         lowest_price_date = c.low_date,
         discount_rate     = c.disc,
+        -- 史低 = 現價 <= 本站記錄最低價，且價格曾經變動過（現價低於記錄過的最高價；價格從沒變過不算）
         is_historical_low = (c.cur_price <= c.low_price
-                             and coalesce(c.disc, 0) >= 10
+                             and c.cur_price < coalesce(c.max_price, c.cur_price)
                              and p.first_seen_at <= now() - make_interval(days => p_min_days)),
         unit_price        = round(c.cur_price::numeric / nullif(p.total_units, 0), 2)
     from calc2 c

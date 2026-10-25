@@ -6,13 +6,13 @@ import type { Product, Tab } from "./types";
  * Prices change only when the collector runs (twice a day), so query results are cached for a few
  * minutes. Tab/category switches are then served without a round trip to the database.
  */
-const CACHE_SECONDS = 300;
+const CACHE_SECONDS = 60;
 const cached = <A extends unknown[], R>(fn: (...args: A) => Promise<R>, key: string) =>
   unstable_cache(fn, [key], { revalidate: CACHE_SECONDS, tags: ["products"] });
 
 const COLUMNS =
   "product_id, product_name, category_name, product_image, is_rocket, is_free_shipping, current_price, " +
-  "current_source, first_purchase_price, reference_price, lowest_price, discount_rate, is_historical_low, " +
+  "current_source, first_purchase_price, reference_price, lowest_price, highest_price, discount_rate, is_historical_low, " +
   "unit_price, unit_type";
 
 const PAGE = 1000; // PostgREST returns at most 1000 rows per request
@@ -37,7 +37,7 @@ async function queryShelf(tab: Tab): Promise<Product[]> {
   }
 }
 
-export const getShelf = cached(queryShelf, "shelf-v3");
+export const getShelf = cached(queryShelf, "shelf-v4");
 
 /** Item counts for the header dialogue ("今日發現 N 件…"). */
 export const getCounts = cached(async (): Promise<{ drops: number; goldbox: number }> => {

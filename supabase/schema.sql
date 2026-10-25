@@ -21,6 +21,7 @@ create table if not exists products (
     reference_price       integer     not null,               -- 參考基準價（search 常態價，否則歷史中位數）
     lowest_price          integer     not null,               -- 本站記錄以來最低價
     lowest_price_date     timestamptz,
+    highest_price         integer,                            -- 本站記錄以來最高價（同規格）
     discount_rate         numeric(5,2),                       -- 降幅 %
     is_historical_low     boolean     not null default false, -- 創本站史低 且 低於參考價 >=10%
 
@@ -67,6 +68,7 @@ create table if not exists price_history (
 );
 
 -- 已存在的資料庫升級用（新建時上面已含此欄位）
+alter table products add column if not exists highest_price integer;
 alter table price_history add column if not exists affiliate_url text;
 
 create index if not exists idx_price_history_lookup
@@ -160,6 +162,7 @@ begin
     calc2 as (
         select c.*,
                least(coalesce(c.min_price, c.cur_price), c.cur_price) as low_price,
+               greatest(coalesce(c.max_price, c.cur_price), c.cur_price) as high_price,
                round((c.ref_price - c.cur_price)::numeric / nullif(c.ref_price, 0) * 100, 1) as disc
         from calc c
     )
@@ -170,6 +173,7 @@ begin
         reference_price   = c.ref_price,
         lowest_price      = c.low_price,
         lowest_price_date = c.low_date,
+        highest_price     = c.high_price,
         discount_rate     = c.disc,
         -- 史低 = 現價 <= 本站記錄最低價，且價格曾經變動過（現價低於記錄過的最高價；價格從沒變過不算）
         is_historical_low = (c.cur_price <= c.low_price

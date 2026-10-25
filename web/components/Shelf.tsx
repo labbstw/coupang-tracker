@@ -56,6 +56,9 @@ export default function Shelf({ initial }: { initial: Initial }) {
   // A page restored from the back/forward cache or an old background tab must not show old prices.
   useEffect(() => {
     const opened = Date.now();
+    // reopened tab / back-forward navigation: the browser may hand back an old copy, so reload once
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (nav?.type === "back_forward") window.location.reload();
     const onShow = (e: PageTransitionEvent) => e.persisted && window.location.reload();
     const onVisible = () => document.visibilityState === "visible" && Date.now() - opened > 10 * 60_000 && window.location.reload();
     window.addEventListener("pageshow", onShow);

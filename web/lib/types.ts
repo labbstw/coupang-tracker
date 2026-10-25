@@ -10,6 +10,7 @@ export type Product = {
   current_source: "goldbox" | "event" | "hot" | "pl" | "search";
   first_purchase_price: number | null;
   reference_price: number;
+  highest_price: number | null;
   lowest_price: number;
   discount_rate: number | null;
   is_historical_low: boolean;

@@ -8,6 +8,6 @@ export async function GET(req: NextRequest) {
   if (!isTab(tab)) return NextResponse.json({ error: "unknown tab" }, { status: 400 });
   const items = await getShelf(tab);
   return NextResponse.json(items, {
-    headers: { "Cache-Control": "public, s-maxage=300" },
+    headers: { "Cache-Control": "public, s-maxage=60" },
   });
 }

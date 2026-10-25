@@ -6,7 +6,7 @@ import type { Product } from "@/lib/types";
 
 function PriceRange({ p, firstPurchase }: { p: Product; firstPurchase: number | null }) {
   const min = Math.min(p.lowest_price, p.current_price);
-  const max = Math.max(p.reference_price, p.current_price);
+  const max = Math.max(p.highest_price ?? p.reference_price, p.reference_price, p.current_price);
   const pos = max === min ? 0 : ((p.current_price - min) / (max - min)) * 100;
   return (
     <details className="group mt-1.5 text-[11px] text-sub">

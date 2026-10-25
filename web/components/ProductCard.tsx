@@ -41,9 +41,12 @@ function PriceRange({ p, firstPurchase }: { p: Product; firstPurchase: number | 
 }
 
 export default function ProductCard({ p, eager = false }: { p: Product; eager?: boolean }) {
-  const saved = p.reference_price - p.current_price;
+  // compare with the normal price; when that is no higher (e.g. the price fell and the normal price
+  // followed it), fall back to the highest price on record so a real drop still shows its saving
+  const base = p.reference_price > p.current_price ? p.reference_price : (p.highest_price ?? 0);
+  const saved = base - p.current_price;
   const hasDiscount = saved > 0;
-  const off = hasDiscount ? percentOff(p.current_price, p.reference_price) : 0;
+  const off = hasDiscount ? percentOff(p.current_price, base) : 0;
   const showFirstPurchase = p.first_purchase_price !== null && p.first_purchase_price < p.current_price;
   // /api/go looks up the stored affiliate link itself (and refreshes it when stale)
   const href = `/api/go/${p.product_id}`;
@@ -99,7 +102,7 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
             {Math.round(p.current_price).toLocaleString("en-US")}
           </span>
           {hasDiscount && (
-            <span className="font-pixel text-xs text-sub line-through tabular-nums">{twd(p.reference_price)}</span>
+            <span className="font-pixel text-xs text-sub line-through tabular-nums">{twd(base)}</span>
           )}
         </div>
 
@@ -125,7 +128,7 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
               productId={p.product_id}
               name={p.product_name}
               price={p.current_price}
-              referencePrice={p.reference_price}
+              referencePrice={hasDiscount ? base : p.reference_price}
               isHistoricalLow={p.is_historical_low}
             />
           </div>

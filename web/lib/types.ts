@@ -21,7 +21,7 @@ export type Product = {
 export type Tab = "drops" | "goldbox" | "all";
 
 export const TABS: { id: Tab; label: string }[] = [
-  { id: "drops", label: "📉 史低暴擊" },
+  { id: "drops", label: "📉 史低搜查" },
   { id: "goldbox", label: "⚡ WOW!限時Goldbox" },
   { id: "all", label: "全部" },
 ];

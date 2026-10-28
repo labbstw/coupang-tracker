@@ -67,7 +67,7 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
           {p.is_historical_low ? (
             <span className="font-pixel inline-flex items-center gap-1 border-2 border-hp bg-hp-bg px-1.5 py-0.5 text-[11px] leading-none text-hp">
               <PixelIcon name="crown" size={14} />
-              史低暴擊{off > 0 && <span className="font-pixel-en text-[9px]">-{off}%</span>}
+              史低下殺{off > 0 && <span className="font-pixel-en text-[9px]">-{off}%</span>}
             </span>
           ) : (
             off > 0 && (

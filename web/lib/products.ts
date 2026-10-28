@@ -1,14 +1,13 @@
-import { unstable_cache } from "next/cache";
 import { publicClient } from "./supabase";
 import type { Product, Tab } from "./types";
 
 /**
- * Prices change only when the collector runs (twice a day), so query results are cached for a few
- * minutes. Tab/category switches are then served without a round trip to the database.
+ * No server-side data cache: unstable_cache serves the expired copy to the first visitor after it
+ * lapses (stale-while-revalidate), which showed old prices until a second reload. The queries are
+ * small, and /api/shelf is still cached at the edge per sync version.
  */
-const CACHE_SECONDS = 60;
-const cached = <A extends unknown[], R>(fn: (...args: A) => Promise<R>, key: string) =>
-  unstable_cache(fn, [key], { revalidate: CACHE_SECONDS, tags: ["products"] });
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const cached = <A extends unknown[], R>(fn: (...args: A) => Promise<R>, _key: string) => fn;
 
 const COLUMNS =
   "product_id, product_name, category_name, product_image, is_rocket, is_free_shipping, current_price, " +

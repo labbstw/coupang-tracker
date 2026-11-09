@@ -10,6 +10,7 @@ import time
 import config
 import db
 from coupang_client import CoupangApiError, CoupangClient
+from discovery_keywords import rotation
 
 log = logging.getLogger("sync")
 
@@ -55,6 +56,24 @@ def step1_promo_sweep(client: CoupangClient) -> list[db.Obs]:
     return obs
 
 
+def discover_by_keyword(client: CoupangClient, conn, budget: int) -> tuple[int, int, int]:
+    """Search today's keywords and record what comes back. Returns (searches, new products, new rows)."""
+    searches = new_products = new_rows = 0
+    for keyword in rotation(int(time.time() // 86400), budget):
+        try:
+            results = client.search(keyword)
+        except CoupangApiError as exc:
+            log.warning("discovery search failed for %s: %s", keyword, exc)
+            continue
+        searches += 1
+        obs = [o for o in (db.to_obs(r, "search") for r in results) if o]
+        np_, nr = db.record_observations(conn, db.filter_by_price_floor(conn, obs))
+        conn.commit()
+        new_products += np_
+        new_rows += nr
+    return searches, new_products, new_rows
+
+
 def search_and_record(client: CoupangClient, conn, product: dict) -> bool:
     """Search by name; record the exact-productId match as a `search` price. Returns hit?"""
     pid, name = int(product["product_id"]), product["product_name"]
@@ -97,13 +116,16 @@ def run() -> int:
     seen = new_products = new_rows = 0
     try:
         # Step 1 -------------------------------------------------------------
-        obs = step1_promo_sweep(client)
+        obs = db.filter_by_price_floor(conn, step1_promo_sweep(client))
         np_, nr = db.record_observations(conn, obs)
         conn.commit()
         promo_ids = sorted({o.product_id for o in obs})
         seen, new_products, new_rows = len(promo_ids), np_, nr
         details["step1"] = {"observations": len(obs), "products": len(promo_ids)}
         log.info("step1 done: %d observations, %d products (%d new)", len(obs), len(promo_ids), np_)
+
+        details["purged_below_floor"] = db.purge_below_floor(conn)
+        conn.commit()
 
         # Step 2: baseline (normal) price for promo items -----------------------
         hits = lookups = 0
@@ -113,6 +135,15 @@ def run() -> int:
             conn.commit()
         details["step2"] = {"lookups": lookups, "hits": hits}
         log.info("step2 done: %d/%d baseline lookups matched", hits, lookups)
+
+        # Step 2b: find products no promo list has shown ---------------------------
+        d_budget = max(0, config.DISCOVERY_DAILY_LIMIT - db.discovery_searches_today(conn))
+        d_n, d_new, d_rows = discover_by_keyword(client, conn, d_budget)
+        new_products += d_new
+        new_rows += d_rows
+        details["discovery_searches"] = d_n
+        details["discovery_new_products"] = d_new
+        log.info("step2b done: %d keyword searches, %d new products", d_n, d_new)
 
         # Step 3: refresh tracked products ---------------------------------------
         budget = max(0, config.TRACK_DAILY_LIMIT - db.step3_searches_today(conn))
@@ -130,6 +161,7 @@ def run() -> int:
         rows = db.recompute_metrics(conn)
         conn.commit()
         details["step4_rows"] = rows
+        details["purged_below_floor"] += db.purge_below_floor(conn)  # current_price is only fresh now
         details["purged_products"] = db.purge_dead_products(conn)
         details["compacted_rows"] = db.compact_price_history(conn)
         conn.commit()

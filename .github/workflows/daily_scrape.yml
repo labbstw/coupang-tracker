@@ -32,7 +32,7 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Unit tests
-        run: python -m unittest test_spec_parser test_item_id test_upsert_sql
+        run: python -m unittest test_spec_parser test_item_id test_upsert_sql test_price_floor
 
       - name: Daily sync
         env:

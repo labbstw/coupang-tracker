@@ -64,6 +64,21 @@ def to_obs(item: dict, source: str) -> Obs | None:
                bool(item.get("isFreeShipping")), fpp, extract_item_id(item.get("productUrl")))
 
 
+def apply_price_floor(observations: list[Obs], known_ids: set[int], floor: int) -> list[Obs]:
+    """Keep new below-floor products out. Tracked ones still get recorded, so recompute_metrics sees
+    the new price and purge_below_floor can delete them; dropping it here would leave a stale price."""
+    return [o for o in observations if o.price >= floor or o.product_id in known_ids]
+
+
+def filter_by_price_floor(conn: psycopg.Connection, observations: list[Obs]) -> list[Obs]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "select product_id from products where product_id = any(%s)",
+            (list({o.product_id for o in observations}),))
+        known = {r["product_id"] for r in cur.fetchall()}
+    return apply_price_floor(observations, known, config.MIN_TRACK_PRICE)
+
+
 def connect() -> psycopg.Connection:
     # prepare_threshold=None: Supabase's transaction pooler (port 6543) rejects prepared statements.
     return psycopg.connect(config.require("DATABASE_URL"), row_factory=dict_row,
@@ -252,6 +267,22 @@ def compact_price_history(conn: psycopg.Connection) -> int:
     with conn.cursor() as cur:
         cur.execute(_COMPACT_HISTORY)
         return cur.rowcount
+
+
+def purge_below_floor(conn: psycopg.Connection) -> int:
+    """Delete products now priced below MIN_TRACK_PRICE. Price history cascades."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "delete from products where current_price < %s", (config.MIN_TRACK_PRICE,))
+        return cur.rowcount
+
+
+def discovery_searches_today(conn: psycopg.Connection) -> int:
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""select coalesce(sum((details->>'discovery_searches')::int), 0) as n
+                from sync_logs where run_started_at >= {TAIPEI_DAY_START}""")
+        return int(cur.fetchone()["n"])
 
 
 def purge_dead_products(conn: psycopg.Connection) -> int:

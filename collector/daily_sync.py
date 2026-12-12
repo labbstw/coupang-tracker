@@ -1,4 +1,5 @@
-"""Daily pipeline: promo sweep -> baseline (search) lookup -> tracked-product refresh -> metrics.
+"""Hourly pipeline: promo sweep -> baseline (search) lookup -> keyword discovery -> tracked-product
+refresh -> metrics and labels. Search budgets are small per run so a run stays a few minutes.
 
 Run: python daily_sync.py
 """
@@ -59,7 +60,7 @@ def step1_promo_sweep(client: CoupangClient) -> list[db.Obs]:
 def discover_by_keyword(client: CoupangClient, conn, budget: int) -> tuple[int, int, int]:
     """Search today's keywords and record what comes back. Returns (searches, new products, new rows)."""
     searches = new_products = new_rows = 0
-    for keyword in rotation(int(time.time() // 86400), budget):
+    for keyword in rotation(int(time.time() // 3600), budget):  # each hour picks up where the last left off
         try:
             results = client.search(keyword)
         except CoupangApiError as exc:
@@ -137,7 +138,8 @@ def run() -> int:
         log.info("step2 done: %d/%d baseline lookups matched", hits, lookups)
 
         # Step 2b: find products no promo list has shown ---------------------------
-        d_budget = max(0, config.DISCOVERY_DAILY_LIMIT - db.discovery_searches_today(conn))
+        d_budget = min(config.DISCOVERY_PER_RUN,
+                       max(0, config.DISCOVERY_DAILY_LIMIT - db.discovery_searches_today(conn)))
         d_n, d_new, d_rows = discover_by_keyword(client, conn, d_budget)
         new_products += d_new
         new_rows += d_rows
@@ -146,7 +148,7 @@ def run() -> int:
         log.info("step2b done: %d keyword searches, %d new products", d_n, d_new)
 
         # Step 3: refresh tracked products ---------------------------------------
-        budget = max(0, config.TRACK_DAILY_LIMIT - db.step3_searches_today(conn))
+        budget = min(config.TRACK_PER_RUN, max(0, config.TRACK_DAILY_LIMIT - db.step3_searches_today(conn)))
         t_hits = t_n = 0
         for prod in db.tracking_candidates(conn, budget):
             t_hits += search_and_record(client, conn, prod)

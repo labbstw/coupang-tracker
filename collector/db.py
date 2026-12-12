@@ -244,13 +244,14 @@ def recompute_metrics(conn: psycopg.Connection) -> int:
         return int(cur.fetchone()["n"])
 
 
-# Keep only what the metrics need: per (product, item) the lowest and highest price ever seen, plus
+# Every price change of the last HISTORY_RAW_DAYS stays (the labels look back 30 days). Older rows
+# keep only what the metrics need: per (product, item) the lowest and highest price ever seen, plus
 # the newest row per (product, source, item) -- that one is the state machine's "last price" and
 # the search row is the reference price. Everything in between is dropped.
 _COMPACT_HISTORY = """
 delete from price_history h
 using (
-    select id,
+    select id, last_seen_at,
            row_number() over (partition by product_id, source, item_id
                               order by recorded_at desc, id desc) as rn_latest,
            row_number() over (partition by product_id, item_id
@@ -260,12 +261,13 @@ using (
     from price_history
 ) r
 where h.id = r.id and r.rn_latest > 1 and r.rn_low > 1 and r.rn_high > 1
+  and r.last_seen_at < now() - make_interval(days => %s)
 """
 
 
 def compact_price_history(conn: psycopg.Connection) -> int:
     with conn.cursor() as cur:
-        cur.execute(_COMPACT_HISTORY)
+        cur.execute(_COMPACT_HISTORY, (config.HISTORY_RAW_DAYS,))
         return cur.rowcount
 
 

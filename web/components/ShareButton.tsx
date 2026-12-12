@@ -7,7 +7,8 @@ type Props = {
   name: string;
   price: number;
   referencePrice: number;
-  isHistoricalLow: boolean;
+  /** strongest label text, e.g. 疑似標錯價 */
+  label: string | null;
 };
 
 const twd = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
@@ -27,7 +28,7 @@ function legacyCopy(text: string): boolean {
   }
 }
 
-export default function ShareButton({ productId, name, price, referencePrice, isHistoricalLow }: Props) {
+export default function ShareButton({ productId, name, price, referencePrice, label }: Props) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -37,7 +38,7 @@ export default function ShareButton({ productId, name, price, referencePrice, is
     const link = `${window.location.origin}/api/go/${productId}`;
     const saved = referencePrice - price;
     const off = saved > 0 ? Math.round((1 - price / referencePrice) * 100) : 0;
-    const lines = [`${isHistoricalLow ? "📉 史低暴擊！" : "🔥 發現史低價！"}${name}`];
+    const lines = [`${label ? `🚨 ${label}！` : "🔥 發現好價！"}${name}`];
     lines.push(
       saved > 0
         ? `NT${twd(price)}（現省 ${twd(saved)}(${off}%)）`

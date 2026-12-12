@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import PixelIcon from "./PixelIcon";
 import ProductCard from "./ProductCard";
 import { categoriesOf, PAGE_SIZE } from "@/lib/shelf";
-import { isTab, TABS, type Product, type Tab } from "@/lib/types";
+import { DEFAULT_TAB, isTab, TABS, type Product, type Tab } from "@/lib/types";
 
 function href(tab: Tab, category?: string) {
   const qs = new URLSearchParams();
-  if (tab !== "drops") qs.set("tab", tab);
+  if (tab !== DEFAULT_TAB) qs.set("tab", tab);
   if (category) qs.set("category", category);
   const s = qs.toString();
   return s ? `/?${s}` : "/";
@@ -74,7 +74,7 @@ export default function Shelf({ initial }: { initial: Initial }) {
     const onPop = () => {
       const qs = new URLSearchParams(window.location.search);
       const t = qs.get("tab");
-      setTab(isTab(t) ? t : "drops");
+      setTab(isTab(t) ? t : DEFAULT_TAB);
       setCategory(qs.get("category") || undefined);
       setLimit(PAGE_SIZE);
     };
@@ -178,9 +178,11 @@ export default function Shelf({ initial }: { initial: Initial }) {
         <div className="px-box mt-8 flex flex-col items-center gap-3 bg-white px-6 py-10 text-center">
           <PixelIcon name="sparkle" size={40} />
           <p className="font-pixel text-sm leading-6 text-sub">
-            {tab === "drops" && !category
-              ? "今日未出現史低寶藏…… 先去「⚡ WOW!限時Goldbox」逛逛吧！"
-              : "這個分類目前沒有寶藏，換個分類試試。"}
+            {category
+              ? "這個分類目前沒有寶藏，換個分類試試。"
+              : tab === "mispriced"
+                ? "目前沒有疑似標錯價的商品，雷達每小時會再掃一次。"
+                : "雷達暫時沒有發現，每小時會再掃一次。"}
           </p>
         </div>
       ) : (

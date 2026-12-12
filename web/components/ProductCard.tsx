@@ -1,3 +1,4 @@
+import LabelBadge, { labelsOf, LABEL_TEXT } from "./LabelBadge";
 import PixelIcon from "./PixelIcon";
 import ProductImage from "./ProductImage";
 import ShareButton from "./ShareButton";
@@ -41,9 +42,15 @@ function PriceRange({ p, firstPurchase }: { p: Product; firstPurchase: number | 
 }
 
 export default function ProductCard({ p, eager = false }: { p: Product; eager?: boolean }) {
-  // compare with the normal price; when that is no higher (e.g. the price fell and the normal price
-  // followed it), fall back to the highest price on record so a real drop still shows its saving
-  const base = p.reference_price > p.current_price ? p.reference_price : (p.highest_price ?? 0);
+  const labels = labelsOf(p);
+  // compare with the price that triggered the label (pre-halving price, 7-day common price or 30-day
+  // low); without one, the normal price, then the highest price on record
+  const base =
+    p.compare_price !== null && p.compare_price > p.current_price
+      ? p.compare_price
+      : p.reference_price > p.current_price
+        ? p.reference_price
+        : (p.highest_price ?? 0);
   const saved = base - p.current_price;
   const hasDiscount = saved > 0;
   const off = hasDiscount ? percentOff(p.current_price, base) : 0;
@@ -64,17 +71,13 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
         )}
 
         <div className="absolute top-2 left-2 flex flex-col items-start gap-1">
-          {p.is_historical_low ? (
-            <span className="font-pixel inline-flex items-center gap-1 border-2 border-hp bg-hp-bg px-1.5 py-0.5 text-[11px] leading-none text-hp">
-              <PixelIcon name="crown" size={14} />
-              史低下殺{off > 0 && <span className="font-pixel-en text-[9px]">-{off}%</span>}
+          {labels.map((label) => (
+            <LabelBadge key={label} label={label} />
+          ))}
+          {off > 0 && (
+            <span className="font-pixel-en border-2 border-ink bg-white px-1.5 py-1 text-[9px] leading-none text-ink">
+              -{off}%
             </span>
-          ) : (
-            off > 0 && (
-              <span className="font-pixel-en border-2 border-ink bg-gold px-1.5 py-1 text-[9px] leading-none text-ink">
-                -{off}%
-              </span>
-            )
           )}
         </div>
 
@@ -129,7 +132,7 @@ export default function ProductCard({ p, eager = false }: { p: Product; eager?: 
               name={p.product_name}
               price={p.current_price}
               referencePrice={hasDiscount ? base : p.reference_price}
-              isHistoricalLow={p.is_historical_low}
+              label={labels.length > 0 ? LABEL_TEXT[labels[0]] : null}
             />
           </div>
           <a
